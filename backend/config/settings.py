@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Literal
+
 from pydantic import BaseModel, Field
 
 
@@ -11,6 +13,10 @@ class AppSettings(BaseModel):
     name: str
     version: str
     debug: bool = False
+    language: Literal["es", "en"] = "es"
+    profile: str = "balanced"
+    check_updates: bool = False
+    github_repo: str = "Bchico06/LOL-AI-Coach"
 
 
 class LeagueSettings(BaseModel):
@@ -58,21 +64,37 @@ class VisionSettings(BaseModel):
 
 
 class TTSSettings(BaseModel):
-    """Configuration for local text-to-speech output."""
+    """Configuration for local Piper text-to-speech output."""
 
     enabled: bool = True
+    voice: str = "es_AR-daniela-high"
+    piper_path: str = "models/piper/piper.exe"
+    model_path: str = "models/piper/es_AR-daniela-high.onnx"
+    volume: float = Field(default=0.85, ge=0.0, le=1.0)
+    cooldown_seconds: float = Field(default=4.0, ge=0.0)
+    repeat_window_seconds: float = Field(default=25.0, ge=0.0)
+    max_queue_size: int = Field(default=8, ge=1)
 
 
 class OverlaySettings(BaseModel):
-    """Configuration for the on-screen overlay."""
+    """Configuration for the PySide6 transparent click-through overlay."""
 
     enabled: bool = True
+    opacity: float = Field(default=0.9, ge=0.1, le=1.0)
+    alert_duration_seconds: float = Field(default=6.0, gt=0.0)
+    show_indicators: bool = True
+    show_minimap_alerts: bool = True
+    refresh_hz: int = Field(default=10, ge=1, le=60)
 
 
 class CoachSettings(BaseModel):
-    """Configuration for the coaching decision layer."""
+    """Configuration for the coaching decision and memory layer."""
 
     repeat_seconds: int = Field(default=20, ge=0)
+    min_advice_interval: float = Field(default=5.0, ge=0.0)
+    enable_vision_fusion: bool = True
+    persist_history: bool = True
+    database_path: str = "logs/coach_history.db"
 
 
 class LoggingSettings(BaseModel):
@@ -83,7 +105,7 @@ class LoggingSettings(BaseModel):
 
 
 class Settings(BaseModel):
-    """Root application configuration loaded from YAML."""
+    """Root application configuration loaded from YAML and optional profiles."""
 
     app: AppSettings
     league: LeagueSettings = Field(default_factory=LeagueSettings)

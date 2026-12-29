@@ -1,34 +1,21 @@
-# LOL AI Coach
+# LOL AI Coach v1.0.0
 
-Coach de IA para **League of Legends** diseñado para ejecutarse **100% en local**, con arquitectura modular y desacoplada orientada a baja latencia y calidad de producción.
+Coach de IA para **League of Legends** diseñado para ejecutarse **100% en local** (sin APIs externas pagas), con arquitectura modular, desacoplada por eventos y orientada a baja latencia.
 
-## Características actuales (Sprints 1–6)
+## Características (v1.0.0 — Sprints 1–15)
 
-- **Infraestructura desacoplada (`Sprint 1`)**
-  - Configuración tipada con YAML + Pydantic (`config/settings.yaml`, `backend/config/`).
-  - Logging estructurado a consola y archivo (`backend/logging/logger.py`).
-  - `EventBus` thread-safe con aislamiento de errores entre suscriptores (`backend/services/event_bus.py`).
-  - `StateMachine` global thread-safe dirigida por eventos (`backend/app/state_machine.py`).
-  - `ApplicationContext` centralizando dependencias compartidas (`backend/app/application_context.py`).
-  - `BackgroundService` con ciclo gestionado, temporización sin deriva y parada inmediata (`backend/services/background_service.py`).
-  - Orquestador `Application` (`backend/app/application.py`) con `main.py` minimalista.
-- **Detección de League of Legends (`Sprint 2`)**
-  - Integración con **League Client API (LCU)** mediante detección automática de argumentos del proceso `LeagueClientUx.exe` o `lockfile` (`backend/league/client_api.py`).
-  - Integración con **Live Client Data API** (`https://127.0.0.1:2999/liveclientdata/gamestats`) para distinguir con precisión pantalla de carga vs. partida activa y soportar el modo *"Cerrar cliente durante la partida"*.
-  - `LeagueWatcher` emitiendo eventos semánticos (`CLIENT_DETECTED`, `LOBBY_ENTERED`, `QUEUE_STARTED`, `CHAMP_SELECT_STARTED`, `LOADING_STARTED`, `MATCH_STARTED`, `MATCH_ENDED`, `CLIENT_CLOSED`).
-- **Servicio de Ventanas (`Sprint 3`)**
-  - `WindowService` (`backend/capture/window_detector.py`) con backend Win32 DPI-aware para obtener `HWND`, resolución del área cliente, posición en pantalla, monitor asignado y estado (`fullscreen`, `borderless`, `windowed`, `minimized`, `foreground`), ignorando el launcher del cliente.
-- **Servicio de Captura (`Sprint 4`)**
-  - `CaptureService` (`backend/capture/capture_manager.py`) basado en `mss` con captura única atómica a FPS configurable (por defecto `1 FPS`) activa únicamente durante partidas (`IN_GAME`).
-  - Cálculo de regiones independientes de la resolución (`FULL`, `MINIMAP`, `HUD`, `SCOREBOARD`, `CUSTOM`) en `backend/capture/regions.py`.
-  - Guardado opcional de capturas PNG en `logs/screenshots/`.
-- **Capa de Visión (`Sprint 5`)**
-  - Interfaz desacoplada `VisionProvider` y modelos `VisionAnalysis` / `MinimapObservation` (`backend/vision/vision_provider.py`).
-  - Cliente local `LlamaClient` contra `llama.cpp` server OpenAI-compatible con redimensionado y compresión JPEG (`backend/vision/llama_client.py`).
-  - `VisionPromptBuilder` (`backend/vision/prompts.py`), parser JSON tolerante a ruido `VisionResponseParser` (`backend/vision/parser.py`), `QwenProvider` (`backend/vision/qwen_provider.py`) y `VisionService` (`backend/vision/vision_service.py`) con buffer de último frame sin acumulación de latencia.
-- **Datos de Partida (`Sprint 6`)**
-  - `GameState` y `GameStateBuilder` (`backend/league/game_state.py`) poblando desde `/liveclientdata/allgamedata`: campeón, nivel, oro, CS, CS/min, objetos, hechizos, habilidades/cooldowns, KDA, tiempo, dragones, Barón, heraldos, voidgrubs, torres y timers de objetivos.
-  - `LeagueDataService` (`backend/league/data_service.py`) publicando `GAME_STATE_UPDATED` solo durante partidas activas.
+- **Infraestructura Core (`Sprint 1`)**: configuración YAML + Pydantic, logging a consola y archivo, `EventBus` thread-safe, `StateMachine` dirigida por eventos, `ApplicationContext`, `BackgroundService` sin deriva y `Application` desacoplado.
+- **Detección de League (`Sprint 2`)**: integración LCU (detección automática por proceso `LeagueClientUx.exe` o `lockfile`) + Live Client Data API (`127.0.0.1:2999`), diferenciando pantalla de carga vs. partida activa y soportando cliente cerrado durante la partida.
+- **Window Service (`Sprint 3`)**: backend Win32 DPI-aware (`HWND`, área cliente, posición, monitor, `fullscreen`, `borderless`, `windowed`, `minimized`, `foreground`) con caché TTL de nombres de proceso.
+- **Capture Service (`Sprint 4`)**: captura atómica por `mss` solo en `IN_GAME` a FPS configurable, regiones independientes de resolución (`FULL`, `MINIMAP`, `HUD`, `SCOREBOARD`, `CUSTOM`) y guardado opcional de PNG.
+- **Vision (`Sprint 5`)**: interfaz `VisionProvider` -> `QwenProvider` -> `LlamaClient` contra `llama.cpp` server (`Qwen2.5-VL`), redimensionado JPEG base64, prompts JSON estrictos, parser tolerante a ruido y buffer de último frame sin cola atrasada.
+- **League Data (`Sprint 6`)**: `GameState` completo y `LeagueDataService` desde `/liveclientdata/allgamedata` (campeón, nivel, oro, CS/min, objetos, hechizos D/F, habilidades Q/W/E/R, ability haste/CDR, KDA, dragones, Barón, heraldos, voidgrubs, torres y timers de respawn).
+- **Decision Engine (`Sprint 7`)**: `RuleEngine` determinístico (<1 ms) con 8 reglas tácticas localizadas (`es`/`en`): Dragón, Barón, Recall, Peligro por baja vida, Rotaciones/MIA, Teamfights, Nivel 6/Definitiva y Control Wards.
+- **Coach Engine & Memory (`Sprints 8 & 11`)**: `CoachEngine` fusionando `GameState` + `VisionAnalysis` + `GameMemory` (cooldowns por regla, anti-repetición y bypass para alertas `CRITICAL`), más historial persistido en SQLite (`CoachDatabase`).
+- **Piper TTS (`Sprint 9`)**: `VoiceService` con `VoiceQueue` por prioridades, deduplicación, cooldown, escalado de volumen PCM, reproducción asíncrona en Windows y preempción/cancelación inmediata ante alertas críticas.
+- **Overlay PySide6 (`Sprint 10`)**: overlay transparente, sin bordes, *always-on-top* y *click-through* que no bloquea la aplicación ni roba foco al juego; muestra alertas, indicadores en vivo, estado del coach y resaltado sobre el minimapa.
+- **Optimización y Perfiles (`Sprints 12 & 13`)**: `TTLCache`, `CycleProfiler`, benchmark automatizado (`scripts/benchmark.py`, ciclo completo <1 ms frente al presupuesto de 300 ms), idioma `es`/`en` y perfiles YAML (`balanced`, `performance`, `detailed`).
+- **Testing y Packaging (`Sprints 14 & 15`)**: cobertura >80% en `backend/`, spec de PyInstaller (`lol_ai_coach.spec`), script de build (`scripts/build_exe.py`), instalador Windows Inno Setup (`scripts/installer.iss`), `setup.bat`/`run.bat` y `AutoUpdater` contra GitHub Releases.
 
 ## Arquitectura
 
@@ -37,50 +24,61 @@ Application
     │
     ├── ApplicationContext (settings, logger, event_bus, state_machine, window_service)
     │
-    ├── LeagueWatcher ─────▶ EventBus ──▶ StateMachine
-    │                           │
-    │                    MATCH_STARTED / MATCH_ENDED
-    │                     ┌─────┴────────────┐
-    │                     ▼                  ▼
-    ├── LeagueDataService ──▶ GAME_STATE_UPDATED ──┐
-    ├── CaptureService ────▶ FRAME_CAPTURED ───────┤
-    │                                              ▼
-    └── VisionService ────────────────────▶ VISION_ANALYZED ──▶ [Rules / Coach -> Voice / Overlay]
+    ├── LeagueWatcher ────────▶ EventBus ──▶ StateMachine
+    │                              │
+    │                       MATCH_STARTED / MATCH_ENDED
+    │                        ┌─────┴─────────────┐
+    │                        ▼                   ▼
+    ├── LeagueDataService ─▶ GAME_STATE_UPDATED ─┼──▶ CoachService (RuleEngine + GameMemory + SQLite)
+    ├── CaptureService ───▶ FRAME_CAPTURED ──────┤          │
+    └── VisionService ────▶ VISION_ANALYZED ─────┘     ADVICE_READY
+                                                        ┌───┴────┐
+                                                        ▼        ▼
+                                                  VoiceService  OverlayService
+                                                  (Piper TTS)   (PySide6 HUD)
 ```
 
-## Requisitos
+## Requisitos e instalación
 
-- Windows 10 / 11 (64-bit)
-- Python 3.12+ (probado con Python 3.13)
-
-## Instalación y ejecución
+- Windows 10 / 11 (64-bit) y Python 3.12+ (probado en Python 3.13)
+- *(Opcional para IA visual local)* `llama-server` sirviendo Qwen2.5-VL en `http://127.0.0.1:8080`
+- *(Opcional para voz local)* binario de Piper y modelo `.onnx` en `models/piper/`
 
 ```powershell
+# Instalación rápida
+.\setup.bat
+
+# O manualmente
 py -3 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install --upgrade pip
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+
+# Ejecución
 .\.venv\Scripts\python.exe main.py
 ```
 
-También podés usar los scripts [setup.bat](setup.bat) y [run.bat](run.bat).
+## Configuración y perfiles
 
-## Configuración
+Editá [config/settings.yaml](config/settings.yaml) o elegí un perfil en `app.profile`:
 
-Editá [config/settings.yaml](config/settings.yaml) para ajustar:
+- `balanced` ([config/profiles/balanced.yaml](config/profiles/balanced.yaml))
+- `performance` ([config/profiles/performance.yaml](config/profiles/performance.yaml))
+- `detailed` ([config/profiles/detailed.yaml](config/profiles/detailed.yaml))
 
-- `league.poll_interval`, `league.request_timeout`, `league.lockfile_paths`
-- `capture.fps`, `capture.capture_only_foreground`, `capture.capture_minimap`, `capture.capture_hud`, `capture.capture_scoreboard`, `capture.save_screenshots`
-- `logging.level`, `logging.file`
-
-## Calidad y testing
+## Calidad, cobertura, benchmark y packaging
 
 ```powershell
-.\.venv\Scripts\python.exe -m pytest -v
-.\.venv\Scripts\python.exe -m ruff check backend tests main.py
-.\.venv\Scripts\python.exe -m mypy backend tests main.py
-.\.venv\Scripts\python.exe -m black --check backend tests main.py
+# Tests y cobertura (>80%)
+.\.venv\Scripts\python.exe -m pytest --cov=backend --cov-report=term-missing -v
+
+# Linter, tipado y formato
+.\.venv\Scripts\python.exe -m ruff check backend tests scripts main.py
+.\.venv\Scripts\python.exe -m mypy backend tests scripts main.py
+.\.venv\Scripts\python.exe -m black --check backend tests scripts main.py
+
+# Benchmark de latencia (<300 ms)
+.\.venv\Scripts\python.exe scripts/benchmark.py
+
+# Empaquetado Windows (requiere pip install pyinstaller)
+.\.venv\Scripts\python.exe scripts/build_exe.py
 ```
-
-## Roadmap
-
-Consultá [ROADMAP.md](ROADMAP.md) y [PROYECT_CONTEXT.md](PROYECT_CONTEXT.md) para el detalle de sprints y decisiones de diseño. Próximo hito: **Sprint 7 - Decision Engine** (`RuleEngine`) y **Sprint 8 - Coach Engine** (`CoachEngine`).

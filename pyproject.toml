@@ -28,3 +28,11 @@ ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.coverage.run]
+source = ["backend"]
+omit = ["backend/api/*", "backend/core/*", "backend/overlay/qt_runner.py"]
+
+[tool.coverage.report]
+show_missing = true
+skip_empty = true

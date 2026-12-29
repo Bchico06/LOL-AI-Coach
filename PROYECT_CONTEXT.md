@@ -434,9 +434,10 @@ No eliminar capas de abstracción.
 
 # Próximo paso
 
-Los Sprints 1 a 6 (Infraestructura, League Detection, Window Service, Capture Service, Vision con Qwen2.5-VL vía `llama.cpp` y League Data / `GameState`) ya están implementados y cubiertos con tests.
+**v1.0.0 completada** (Sprints 1 a 15 implementados, testeados con >80% de cobertura, linted, type-checked y con benchmark <1 ms por ciclo determinístico).
 
-Los siguientes sprints a implementar son:
+Para futuras iteraciones (**v2**, ver `ROADMAP.md`):
 
-- **Sprint 7 - Decision Engine**: `backend/rules/base_rule.py`, `backend/rules/rule_engine.py` (reglas determinísticas de objetivos, recall, rotaciones, cooldowns y alertas)
-- **Sprint 8 - Coach Engine**: `backend/coach/coach_engine.py`, `backend/coach/event_dispatcher.py`, `backend/coach/prompt_builder.py` (fusión de `GameState` + Vision + Memory y emisión de `ADVICE_READY`)
+- Dashboard web (FastAPI / React) sobre `CoachDatabase`
+- Replay analysis y estadísticas históricas por campeón
+- Sistema de plugins y soporte multi-juego (TFT, Valorant, CS2)

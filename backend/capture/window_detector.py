@@ -10,6 +10,7 @@ from typing import Protocol
 import psutil
 
 from backend.capture.models import MonitorInfo, Rect, WindowDisplayMode, WindowInfo
+from backend.utils.cache import TTLCache
 
 WS_CAPTION = 0x00C00000
 WS_THICKFRAME = 0x00040000
@@ -117,6 +118,10 @@ class Win32WindowBackend:
     def __init__(self, logger: logging.Logger | None = None) -> None:
         """Initialize the Win32 backend and enable per-monitor DPI awareness."""
         self._logger = logger or logging.getLogger(__name__)
+        self._pid_cache: TTLCache[int, str] = TTLCache(
+            max_size=256,
+            ttl_seconds=10.0,
+        )
         self._enable_dpi_awareness()
 
     def _enable_dpi_awareness(self) -> None:
@@ -166,13 +171,18 @@ class Win32WindowBackend:
         return int(pid)
 
     def get_process_name(self, pid: int) -> str:
-        """Resolve the process executable name via ``psutil``."""
+        """Resolve the process executable name via cached ``psutil`` lookup."""
         if pid <= 0:
             return ""
+        cached = self._pid_cache.get(pid)
+        if cached is not None:
+            return cached
         try:
-            return str(psutil.Process(pid).name())
+            name = str(psutil.Process(pid).name())
         except (psutil.NoSuchProcess, psutil.AccessDenied, OSError):
             return ""
+        self._pid_cache.set(pid, name)
+        return name
 
     def get_window_rect(self, hwnd: int) -> Rect:
         """Return outer window coordinates in screen pixels."""

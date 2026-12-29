@@ -1,7 +1,11 @@
 @echo off
+setlocal
 
-call .venv\Scripts\activate
+if not exist ".venv\Scripts\python.exe" (
+    echo [ERROR] No existe .venv. Ejecuta setup.bat primero.
+    pause
+    exit /b 1
+)
 
-python main.py
-
+.venv\Scripts\python.exe main.py
 pause

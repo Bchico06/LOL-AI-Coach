@@ -1,0 +1,20 @@
+# High-detail profile with faster vision cadence and full HUD/scoreboard capture.
+capture:
+  fps: 2
+  capture_minimap: true
+  capture_hud: true
+  capture_scoreboard: true
+
+vision:
+  enabled: true
+  jpeg_quality: 90
+  max_image_width: 1024
+  min_analysis_interval: 1.5
+  max_tokens: 512
+
+overlay:
+  refresh_hz: 15
+
+coach:
+  repeat_seconds: 15
+  min_advice_interval: 4.0

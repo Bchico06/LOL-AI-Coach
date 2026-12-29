@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import threading
 from pathlib import Path
 from threading import Event as ThreadEvent
 
@@ -9,12 +10,16 @@ from backend.app.application_context import ApplicationContext
 from backend.app.state_machine import StateMachine
 from backend.capture.capture_manager import CaptureService
 from backend.capture.window_detector import WindowService
+from backend.coach.event_dispatcher import CoachService
 from backend.config import ConfigLoader
 from backend.league.data_service import LeagueDataService
 from backend.league.watcher import LeagueWatcher
 from backend.logging.logger import LoggerFactory
+from backend.overlay.overlay_manager import OverlayService
 from backend.services.background_service import BackgroundService
 from backend.services.event_bus import EventBus, EventType
+from backend.tts.voice_manager import VoiceService
+from backend.utils.updater import AutoUpdater
 from backend.vision.vision_service import VisionService
 
 
@@ -29,12 +34,13 @@ class Application:
     def __init__(
         self,
         config_path: str | Path = "config/settings.yaml",
+        profile: str | None = None,
         context: ApplicationContext | None = None,
         services: list[BackgroundService] | None = None,
     ) -> None:
         """Initialize the application and register background services."""
         if context is None:
-            settings = ConfigLoader.load(config_path)
+            settings = ConfigLoader.load(config_path, profile=profile)
             logger = LoggerFactory.create(
                 name=settings.app.name,
                 level=settings.logging.level,
@@ -85,9 +91,11 @@ class Application:
 
         self.logger.info("=" * 60)
         self.logger.info(
-            "%s v%s",
+            "%s v%s (profile=%s, lang=%s)",
             self.settings.app.name,
             self.settings.app.version,
+            self.settings.app.profile,
+            self.settings.app.language,
         )
         self.logger.info("=" * 60)
         self.logger.info("Starting application...")
@@ -96,6 +104,9 @@ class Application:
 
         for service in self._services:
             service.start()
+
+        if self.settings.app.check_updates:
+            self._spawn_update_check()
 
     def stop(self) -> None:
         """Gracefully stop all background services and shut down the app."""
@@ -125,14 +136,44 @@ class Application:
         finally:
             self.stop()
 
+    def _spawn_update_check(self) -> None:
+        """Run a non-blocking GitHub release check on a daemon thread."""
+
+        def _check() -> None:
+            updater = AutoUpdater(
+                current_version=self.settings.app.version,
+                github_repo=self.settings.app.github_repo,
+                logger=self.context.get_logger("AutoUpdater"),
+            )
+            try:
+                info = updater.check_for_updates()
+                if info is not None and info.update_available:
+                    self.logger.info(
+                        "Update available: v%s -> v%s (%s)",
+                        info.current_version,
+                        info.latest_version,
+                        info.release_url,
+                    )
+            finally:
+                updater.close()
+
+        threading.Thread(
+            target=_check,
+            name="AutoUpdater",
+            daemon=True,
+        ).start()
+
     @staticmethod
     def _build_default_services(
         context: ApplicationContext,
     ) -> list[BackgroundService]:
-        """Instantiate the registered background services from ``context``."""
+        """Instantiate all v1.0 background services from ``context``."""
         return [
             LeagueWatcher(context),
             LeagueDataService(context),
             CaptureService(context),
             VisionService(context),
+            CoachService(context),
+            VoiceService(context),
+            OverlayService(context),
         ]

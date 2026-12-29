@@ -1,0 +1,14 @@
+# Balanced default profile: 1 FPS capture, moderate vision interval.
+capture:
+  fps: 1
+  save_screenshots: false
+
+vision:
+  enabled: true
+  jpeg_quality: 80
+  max_image_width: 768
+  min_analysis_interval: 2.0
+
+coach:
+  repeat_seconds: 20
+  min_advice_interval: 5.0

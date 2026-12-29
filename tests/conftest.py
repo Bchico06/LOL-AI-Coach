@@ -51,7 +51,12 @@ def test_settings(tmp_path: Path) -> Settings:
         ),
         tts=TTSSettings(enabled=False),
         overlay=OverlaySettings(enabled=False),
-        coach=CoachSettings(repeat_seconds=5),
+        coach=CoachSettings(
+            repeat_seconds=5,
+            min_advice_interval=0.0,
+            persist_history=False,
+            database_path=str(tmp_path / "coach.db"),
+        ),
         logging=LoggingSettings(level="DEBUG", file=str(tmp_path / "test.log")),
     )
 

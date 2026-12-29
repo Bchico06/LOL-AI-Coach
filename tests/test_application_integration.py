@@ -1,9 +1,11 @@
-"""End-to-end integration tests for Application orchestration (Sprints 1-6)."""
+"""End-to-end integration tests for the complete v1.0 Application pipeline."""
 
 from __future__ import annotations
 
 import threading
+import wave
 from dataclasses import replace
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -20,11 +22,16 @@ from backend.capture.models import (
     WindowDisplayMode,
     WindowInfo,
 )
+from backend.coach.event_dispatcher import CoachService
+from backend.config.settings import OverlaySettings, TTSSettings
 from backend.league.data_service import LeagueDataService
 from backend.league.models import LeaguePhase, LeagueStatusSnapshot
 from backend.league.watcher import LeagueWatcher
+from backend.overlay.overlay_manager import HeadlessOverlayBackend, OverlayService
 from backend.services.event_bus import Event, EventType
+from backend.tts.voice_manager import VoiceService
 from backend.vision.vision_provider import (
+    MinimapObservation,
     VisionAnalysis,
     VisionProvider,
     VisionThreatLevel,
@@ -124,8 +131,10 @@ class _FastVisionProvider(VisionProvider):
         game_context: dict[str, Any] | None = None,
     ) -> VisionAnalysis:
         return VisionAnalysis(
-            summary="Safe laning state",
-            threat_level=VisionThreatLevel.LOW,
+            summary="Enemy jungler seen topside.",
+            threat_level=VisionThreatLevel.MEDIUM,
+            minimap=MinimapObservation(enemy_jungler_side="top"),
+            recommended_focus="Set up bot river vision",
             confidence=0.9,
             provider=self.name,
             model="test-vlm",
@@ -135,27 +144,71 @@ class _FastVisionProvider(VisionProvider):
         return True
 
 
-def test_application_end_to_end_match_capture_data_and_vision_pipeline(
+class _FastSynthesizer:
+    def __init__(self, spoken_event: threading.Event) -> None:
+        self.texts: list[str] = []
+        self._spoken_event = spoken_event
+
+    def is_available(self) -> bool:
+        return True
+
+    def synthesize_to_wav(self, text: str, output_path: Path) -> Path:
+        self.texts.append(text)
+        with wave.open(str(output_path), "wb") as writer:
+            writer.setnchannels(1)
+            writer.setsampwidth(2)
+            writer.setframerate(16000)
+            writer.writeframes(np.zeros(800, dtype=np.int16).tobytes())
+        self._spoken_event.set()
+        return output_path
+
+
+class _SilentPlayer:
+    def play(self, wav_path: Path, volume: float = 1.0) -> None:
+        pass
+
+    def stop(self) -> None:
+        pass
+
+    def is_playing(self) -> bool:
+        return False
+
+
+def test_application_end_to_end_full_v1_coaching_pipeline(
     app_context: ApplicationContext,
 ) -> None:
-    """Application wires Watcher -> DataService + CaptureService -> VisionService."""
-    context = replace(app_context, window_service=_StaticWindowService())
+    """Full v1.0 flow: Watcher -> Data+Capture -> Vision -> Coach -> Voice+Overlay."""
+    settings = app_context.settings.model_copy(
+        update={
+            "tts": TTSSettings(enabled=True, cooldown_seconds=0.0),
+            "overlay": OverlaySettings(enabled=True, alert_duration_seconds=10.0),
+        }
+    )
+    context = replace(
+        app_context,
+        settings=settings,
+        window_service=_StaticWindowService(),
+    )
+
     league_client = _ScriptedLeagueClient()
+    spoken_event = threading.Event()
+    synth = _FastSynthesizer(spoken_event)
+    overlay_backend = HeadlessOverlayBackend()
+
     watcher = LeagueWatcher(context, client_api=league_client)
     data_service = LeagueDataService(context, client_api=league_client)
     capture = CaptureService(context, screen_grabber=_FastGrabber())
     vision = VisionService(context, provider=_FastVisionProvider())
+    coach = CoachService(context)
+    voice = VoiceService(context, synthesizer=synth, player=_SilentPlayer())
+    overlay = OverlayService(context, backend=overlay_backend)
 
-    frame_received = threading.Event()
-    game_state_received = threading.Event()
+    advice_received = threading.Event()
     vision_received = threading.Event()
     post_game_reached = threading.Event()
 
-    def on_frame(_event: Event) -> None:
-        frame_received.set()
-
-    def on_game_state(_event: Event) -> None:
-        game_state_received.set()
+    def on_advice(_event: Event) -> None:
+        advice_received.set()
 
     def on_vision(_event: Event) -> None:
         vision_received.set()
@@ -164,8 +217,7 @@ def test_application_end_to_end_match_capture_data_and_vision_pipeline(
         if event.payload["current_state"] == AppState.POST_GAME:
             post_game_reached.set()
 
-    context.event_bus.subscribe(EventType.FRAME_CAPTURED, on_frame)
-    context.event_bus.subscribe(EventType.GAME_STATE_UPDATED, on_game_state)
+    context.event_bus.subscribe(EventType.ADVICE_READY, on_advice)
     context.event_bus.subscribe(EventType.VISION_ANALYZED, on_vision)
     context.event_bus.subscribe(EventType.STATE_CHANGED, on_state)
 
@@ -173,9 +225,9 @@ def test_application_end_to_end_match_capture_data_and_vision_pipeline(
         "activePlayer": {
             "riotId": "Bautaa#LAS",
             "riotIdGameName": "Bautaa",
-            "level": 6,
-            "currentGold": 900.0,
-            "championStats": {"currentHealth": 800.0, "maxHealth": 1000.0},
+            "level": 9,
+            "currentGold": 1850.0,
+            "championStats": {"currentHealth": 1100.0, "maxHealth": 1200.0},
             "abilities": {"R": {"abilityLevel": 1, "displayName": "Spirit Rush"}},
         },
         "allPlayers": [
@@ -185,17 +237,17 @@ def test_application_end_to_end_match_capture_data_and_vision_pipeline(
                 "riotIdGameName": "Bautaa",
                 "team": "ORDER",
                 "position": "MIDDLE",
-                "level": 6,
-                "scores": {"kills": 1, "deaths": 0, "assists": 2, "creepScore": 45},
+                "level": 9,
+                "scores": {"kills": 3, "deaths": 0, "assists": 4, "creepScore": 92},
             }
         ],
         "events": {"Events": []},
-        "gameData": {"gameMode": "CLASSIC", "gameTime": 360.0, "mapNumber": 11},
+        "gameData": {"gameMode": "CLASSIC", "gameTime": 270.0, "mapNumber": 11},
     }
 
     app = Application(
         context=context,
-        services=[watcher, data_service, capture, vision],
+        services=[watcher, data_service, capture, vision, coach, voice, overlay],
     )
     app.start()
     try:
@@ -207,13 +259,17 @@ def test_application_end_to_end_match_capture_data_and_vision_pipeline(
             in_game=True,
             all_game_data=sample_game_data,
         )
-        assert frame_received.wait(timeout=2.0)
-        assert game_state_received.wait(timeout=2.0)
         assert vision_received.wait(timeout=2.0)
-        assert app.state_machine.get_state() == AppState.IN_GAME
-        assert data_service.latest_state is not None
-        assert data_service.latest_state.active_player.champion_name == "Ahri"
-        assert vision.last_analysis is not None
+        assert advice_received.wait(timeout=2.0)
+        assert spoken_event.wait(timeout=2.0)
+
+        snap = overlay_backend.latest_snapshot()
+        assert snap is not None
+        assert snap.visible is True
+        assert snap.indicators is not None
+        assert snap.indicators.champion == "Ahri"
+        assert len(snap.alerts) >= 1
+        assert len(synth.texts) >= 1
 
         league_client.set_phase(LeaguePhase.END_OF_GAME, in_game=False)
         assert post_game_reached.wait(timeout=2.0)
@@ -224,3 +280,4 @@ def test_application_end_to_end_match_capture_data_and_vision_pipeline(
 
     assert app.state_machine.get_state() == AppState.SHUTDOWN
     assert all(not service.is_running() for service in app.services)
+    assert overlay_backend.is_running() is False

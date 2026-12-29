@@ -1,8 +1,8 @@
 # LOL AI Coach - Roadmap
 
-Estado: En desarrollo
+Estado: 🟢 v1.0.0 Completado
 
-Versión objetivo: v1.0.0
+Versión actual: v1.0.0
 
 ---
 
@@ -174,7 +174,7 @@ Objeto GameState completamente poblado.
 
 # Sprint 7 - Decision Engine
 
-Estado: ⬜ Pendiente
+Estado: 🟢 Completado
 
 ## Objetivo
 
@@ -182,14 +182,14 @@ Tomar decisiones.
 
 ## Tareas
 
-- [ ] Motor de reglas
-- [ ] Priorización
-- [ ] Cooldowns
-- [ ] Objetivos
-- [ ] Rotaciones
-- [ ] Teamfights
-- [ ] Recall
-- [ ] Alertas
+- [x] Motor de reglas
+- [x] Priorización
+- [x] Cooldowns
+- [x] Objetivos
+- [x] Rotaciones
+- [x] Teamfights
+- [x] Recall
+- [x] Alertas
 
 Resultado esperado
 
@@ -199,7 +199,7 @@ Generación de consejos sin necesidad del LLM cuando sea posible.
 
 # Sprint 8 - Coach Engine
 
-Estado: ⬜ Pendiente
+Estado: 🟢 Completado
 
 ## Objetivo
 
@@ -223,7 +223,7 @@ Coach completamente funcional.
 
 # Sprint 9 - Piper
 
-Estado: ⬜ Pendiente
+Estado: 🟢 Completado
 
 ## Objetivo
 
@@ -231,11 +231,11 @@ Síntesis de voz.
 
 ## Tareas
 
-- [ ] Cola
-- [ ] Prioridades
-- [ ] Evitar repetición
-- [ ] Cancelación
-- [ ] Cooldown
+- [x] Cola
+- [x] Prioridades
+- [x] Evitar repetición
+- [x] Cancelación
+- [x] Cooldown
 
 Resultado esperado
 
@@ -245,7 +245,7 @@ El coach habla únicamente cuando corresponde.
 
 # Sprint 10 - Overlay
 
-Estado: ⬜ Pendiente
+Estado: 🟢 Completado
 
 ## Objetivo
 
@@ -253,12 +253,12 @@ Interfaz gráfica.
 
 ## Tareas
 
-- [ ] Overlay transparente
-- [ ] Click-through
-- [ ] Alertas
-- [ ] Minimap Alerts
-- [ ] Indicadores
-- [ ] Estado del coach
+- [x] Overlay transparente
+- [x] Click-through
+- [x] Alertas
+- [x] Minimap Alerts
+- [x] Indicadores
+- [x] Estado del coach
 
 Resultado esperado
 
@@ -268,7 +268,7 @@ Overlay profesional.
 
 # Sprint 11 - Memory
 
-Estado: ⬜ Pendiente
+Estado: 🟢 Completado
 
 ## Objetivo
 
@@ -276,10 +276,10 @@ Dar memoria al coach.
 
 ## Tareas
 
-- [ ] Últimos consejos
-- [ ] Cooldowns
-- [ ] Eventos recientes
-- [ ] Historial
+- [x] Últimos consejos
+- [x] Cooldowns
+- [x] Eventos recientes
+- [x] Historial
 
 Resultado esperado
 
@@ -289,7 +289,7 @@ Evitar recomendaciones repetidas.
 
 # Sprint 12 - Optimización
 
-Estado: ⬜ Pendiente
+Estado: 🟢 Completado
 
 ## Objetivo
 
@@ -297,11 +297,11 @@ Reducir latencia.
 
 ## Tareas
 
-- [ ] Caché
-- [ ] Threads
-- [ ] Queue
-- [ ] Benchmark
-- [ ] Profiling
+- [x] Caché
+- [x] Threads
+- [x] Queue
+- [x] Benchmark
+- [x] Profiling
 
 Objetivo
 
@@ -311,16 +311,16 @@ Objetivo
 
 # Sprint 13 - Configuración
 
-Estado: ⬜ Pendiente
+Estado: 🟢 Completado
 
 ## Tareas
 
-- [ ] Profiles
-- [ ] Idioma
-- [ ] Volumen
-- [ ] FPS
-- [ ] Modelo
-- [ ] Voz
+- [x] Profiles
+- [x] Idioma
+- [x] Volumen
+- [x] FPS
+- [x] Modelo
+- [x] Voz
 
 Resultado esperado
 
@@ -330,7 +330,7 @@ Configuración completa desde YAML.
 
 # Sprint 14 - Testing
 
-Estado: ⬜ Pendiente
+Estado: 🟢 Completado
 
 ## Objetivo
 
@@ -340,7 +340,7 @@ Cobertura superior al 80%.
 
 # Sprint 15 - Packaging
 
-Estado: ⬜ Pendiente
+Estado: 🟢 Completado
 
 ## Objetivo
 
@@ -348,10 +348,10 @@ Distribución.
 
 ## Tareas
 
-- [ ] PyInstaller
-- [ ] Instalador
-- [ ] Setup
-- [ ] Auto Update
+- [x] PyInstaller
+- [x] Instalador
+- [x] Setup
+- [x] Auto Update
 
 ---
 

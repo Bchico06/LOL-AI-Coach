@@ -38,7 +38,12 @@ class LlamaClient:
         self._owns_client = http_client is None
         self._http_client = http_client or httpx.Client(
             base_url=settings.endpoint.rstrip("/"),
-            timeout=settings.timeout,
+            timeout=httpx.Timeout(
+                connect=2.0,
+                read=float(settings.timeout),
+                write=5.0,
+                pool=2.0,
+            ),
         )
 
     def close(self) -> None:
