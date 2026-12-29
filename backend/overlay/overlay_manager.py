@@ -56,12 +56,15 @@ class OverlayAlert:
 
 @dataclass(frozen=True, slots=True)
 class OverlayMinimapMarker:
-    """Highlight badge drawn over the game's minimap region."""
+    """Highlight badge or exact target pin drawn over the game's minimap region."""
 
     label: str
     color: str
     region: Rect
     expires_at: float
+    x_ratio: float | None = None
+    y_ratio: float | None = None
+    marker_style: str = "border"
 
 
 @dataclass(frozen=True, slots=True)
@@ -194,6 +197,9 @@ class OverlayStateStore:
                     color=advice.minimap_alert.color,
                     region=minimap_rect,
                     expires_at=now + advice.minimap_alert.duration_seconds,
+                    x_ratio=advice.minimap_alert.x_ratio,
+                    y_ratio=advice.minimap_alert.y_ratio,
+                    marker_style=advice.minimap_alert.marker_style,
                 )
 
     def prune_expired(self) -> None:
@@ -317,6 +323,9 @@ def serialize_snapshot(
         {
             "label": snapshot.minimap_marker.label,
             "color": snapshot.minimap_marker.color,
+            "x_ratio": snapshot.minimap_marker.x_ratio,
+            "y_ratio": snapshot.minimap_marker.y_ratio,
+            "marker_style": snapshot.minimap_marker.marker_style,
             "region": {
                 "left": snapshot.minimap_marker.region.left,
                 "top": snapshot.minimap_marker.region.top,

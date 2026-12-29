@@ -39,6 +39,9 @@ class VisionAnalysis(BaseModel):
     threat_level: VisionThreatLevel = VisionThreatLevel.LOW
     in_teamfight: bool = False
     gank_opportunity: str = "none"
+    gank_ping_detected: bool = False
+    pinged_lane: str = "none"
+    gank_verdict: str = "unknown"
     recommended_action: str = ""
     minimap: MinimapObservation = Field(default_factory=MinimapObservation)
     key_observations: list[str] = Field(default_factory=list)

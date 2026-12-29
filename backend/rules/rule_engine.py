@@ -14,6 +14,11 @@ from backend.league.game_state import GameState
 from backend.memory.game_memory import GameMemory
 from backend.rules.base_rule import BaseRule, RuleContext
 from backend.rules.item_advisor import ItemAdvisor
+from backend.rules.ward_spots import (
+    LANE_MINIMAP_COORDS,
+    WARD_SPOTS,
+    pick_recommended_ward_spot,
+)
 from backend.vision.vision_provider import VisionAnalysis, VisionThreatLevel
 
 
@@ -57,7 +62,13 @@ class DragonObjectiveRule(BaseRule):
                 short_text=short,
                 source="hybrid",
                 cooldown_seconds=self.cooldown_seconds,
-                minimap_alert=MinimapAlert(label="DRAGON", color="#f59e0b"),
+                minimap_alert=MinimapAlert(
+                    label="WARD DRAGON",
+                    color="#f59e0b",
+                    x_ratio=WARD_SPOTS["dragon_river"].x_ratio,
+                    y_ratio=WARD_SPOTS["dragon_river"].y_ratio,
+                    marker_style="ward_spot",
+                ),
                 game_time=ctx.game_state.game_time,
             )
 
@@ -85,7 +96,13 @@ class DragonObjectiveRule(BaseRule):
                 short_text=short,
                 source="rules",
                 cooldown_seconds=self.cooldown_seconds,
-                minimap_alert=MinimapAlert(label="DRAGON", color="#f59e0b"),
+                minimap_alert=MinimapAlert(
+                    label="WARD DRAGON",
+                    color="#f59e0b",
+                    x_ratio=WARD_SPOTS["dragon_river"].x_ratio,
+                    y_ratio=WARD_SPOTS["dragon_river"].y_ratio,
+                    marker_style="ward_spot",
+                ),
                 game_time=ctx.game_state.game_time,
             )
 
@@ -132,7 +149,13 @@ class BaronObjectiveRule(BaseRule):
                 short_text=short,
                 source="rules",
                 cooldown_seconds=self.cooldown_seconds,
-                minimap_alert=MinimapAlert(label="BARON", color="#a855f7"),
+                minimap_alert=MinimapAlert(
+                    label="WARD BARON",
+                    color="#a855f7",
+                    x_ratio=WARD_SPOTS["baron_river"].x_ratio,
+                    y_ratio=WARD_SPOTS["baron_river"].y_ratio,
+                    marker_style="ward_spot",
+                ),
                 game_time=ctx.game_state.game_time,
             )
 
@@ -158,7 +181,13 @@ class BaronObjectiveRule(BaseRule):
                 short_text=short,
                 source="rules",
                 cooldown_seconds=self.cooldown_seconds,
-                minimap_alert=MinimapAlert(label="BARON", color="#a855f7"),
+                minimap_alert=MinimapAlert(
+                    label="WARD BARON",
+                    color="#a855f7",
+                    x_ratio=WARD_SPOTS["baron_river"].x_ratio,
+                    y_ratio=WARD_SPOTS["baron_river"].y_ratio,
+                    marker_style="ward_spot",
+                ),
                 game_time=ctx.game_state.game_time,
             )
 
@@ -416,47 +445,223 @@ class UltimatePowerSpikeRule(BaseRule):
 
 
 class VisionControlRule(BaseRule):
-    """Reminds the player to place unused Control Wards or maintain ward score."""
+    """Guides ward placement with exact minimap pin markers."""
 
     rule_id = "vision_control"
     category = AdviceCategory.VISION
-    priority = AdvicePriority.LOW
-    cooldown_seconds = 120.0
+    priority = AdvicePriority.MEDIUM
+    cooldown_seconds = 110.0
 
     def evaluate(self, ctx: RuleContext) -> CoachingAdvice | None:
-        if ctx.game_state.game_time < 480.0 or ctx.game_state.active_player.is_dead:
+        if ctx.game_state.game_time < 240.0 or ctx.game_state.active_player.is_dead:
             return None
 
         player = ctx.game_state.active_player
         has_control_ward = any(item.item_id == 2055 for item in player.items)
-        expected_min_wards = ctx.game_state.game_time / 150.0
+        expected_min_wards = ctx.game_state.game_time / 140.0
+        low_wards_visible = (
+            ctx.vision is not None and ctx.vision.minimap.wards_visible == 0
+        )
 
-        if has_control_ward and player.kda.ward_score < expected_min_wards:
+        if not (
+            has_control_ward
+            or (player.kda.ward_score < expected_min_wards and low_wards_visible)
+        ):
+            return None
+
+        spot = pick_recommended_ward_spot(ctx.game_state)
+        spot_label = spot.label(ctx.language)
+
+        if has_control_ward:
             msg = self.localize(
                 ctx.language,
-                "Llevás un Centinela de Control en el inventario. Colocalo "
-                "en un arbusto clave antes del próximo objetivo.",
-                "You are carrying an unused Control Ward. Place it in a key "
-                "river brush before the next objective.",
+                f"Llevás un Centinela de Control. Colocalo en {spot_label} "
+                "para asegurar visión clave.",
+                f"You are carrying a Control Ward. Place it in {spot_label} "
+                "for key vision control.",
             )
             short = self.localize(
                 ctx.language,
-                "Colocá tu Centinela de Control",
-                "Place your Control Ward",
+                f"Poné Ward en {spot_label}",
+                f"Ward {spot_label}",
+            )
+        else:
+            msg = self.localize(
+                ctx.language,
+                f"Falta visión en el mapa. Poné un ward en {spot_label}.",
+                f"Map vision is low. Drop a ward in {spot_label}.",
+            )
+            short = self.localize(
+                ctx.language,
+                f"Ward recomendado: {spot_label}",
+                f"Ward spot: {spot_label}",
+            )
+
+        return CoachingAdvice(
+            rule_id=self.rule_id,
+            category=self.category,
+            priority=AdvicePriority.MEDIUM if has_control_ward else AdvicePriority.LOW,
+            message=msg,
+            short_text=short,
+            source="rules",
+            cooldown_seconds=self.cooldown_seconds,
+            minimap_alert=MinimapAlert(
+                label="WARD",
+                color="#38bdf8",
+                duration_seconds=8.0,
+                x_ratio=spot.x_ratio,
+                y_ratio=spot.y_ratio,
+                marker_style="ward_spot",
+            ),
+            game_time=ctx.game_state.game_time,
+        )
+
+
+class GankPingEvaluationRule(BaseRule):
+    """Evaluates ally gank pings (gank vs. farm) using Vision + GameState."""
+
+    rule_id = "gank_ping_evaluation"
+    category = AdviceCategory.GANK
+    priority = AdvicePriority.HIGH
+    cooldown_seconds = 20.0
+
+    _LANE_POSITIONS: dict[str, set[str]] = {
+        "top": {"TOP"},
+        "mid": {"MIDDLE"},
+        "bot": {"BOTTOM", "UTILITY"},
+    }
+
+    def evaluate(self, ctx: RuleContext) -> CoachingAdvice | None:
+        if ctx.vision is None or ctx.game_state.active_player.is_dead:
+            return None
+
+        if not ctx.vision.gank_ping_detected:
+            return None
+
+        lane = ctx.vision.pinged_lane.strip().lower()
+        if lane not in ("top", "mid", "bot"):
+            return None
+
+        player = ctx.game_state.active_player
+        hp_pct = player.stats.health_percent
+        gold = int(player.current_gold)
+
+        target_positions = self._LANE_POSITIONS[lane]
+        lane_enemies = [
+            e for e in ctx.game_state.enemies if e.position.upper() in target_positions
+        ]
+        all_targets_dead = bool(lane_enemies) and all(e.is_dead for e in lane_enemies)
+        fed_target = any(
+            (not e.is_dead)
+            and (e.level >= player.level + 2 or (e.kda.kills - e.kda.deaths) >= 4)
+            for e in lane_enemies
+        )
+
+        farm_reason_es: str | None = None
+        farm_reason_en: str | None = None
+
+        if all_targets_dead:
+            farm_reason_es = (
+                f"No gankees {lane}, el rival ya está muerto. "
+                "Te conviene farmear campamentos."
+            )
+            farm_reason_en = (
+                f"Skip ganking {lane}, the enemy is already dead. "
+                "Farm camps instead."
+            )
+        elif 0 < hp_pct < 45.0:
+            farm_reason_es = (
+                f"Con {int(hp_pct)}% de vida no conviene gankear {lane}. "
+                "Te conviene farmear seguro o hacer recall."
+            )
+            farm_reason_en = (
+                f"At {int(hp_pct)}% HP, don't force {lane}. "
+                "Farm safely or recall instead."
+            )
+        elif gold >= 1600:
+            farm_reason_es = (
+                f"Tenés {gold} de oro encima; en vez de forzar {lane}, "
+                "limpiá un campamento y hacé recall para comprar."
+            )
+            farm_reason_en = (
+                f"You're sitting on {gold} gold; instead of forcing {lane}, "
+                "clear a camp and recall to spend."
+            )
+        elif fed_target:
+            farm_reason_es = (
+                f"Ojo en {lane}, el enemigo está muy fedeado. "
+                "Te conviene farmear y buscar jugadas del otro lado."
+            )
+            farm_reason_en = (
+                f"Be careful in {lane}, the enemy laner is very fed. "
+                "Farm camps and play the opposite side."
+            )
+        elif ctx.vision.gank_verdict == "farm":
+            farm_reason_es = (
+                f"No vale la pena forzar el gank en {lane} ahora. "
+                "Te conviene seguir farmeando campamentos."
+            )
+            farm_reason_en = (
+                f"Not worth forcing the gank in {lane} right now. "
+                "Keep farming camps instead."
+            )
+
+        coords = LANE_MINIMAP_COORDS[lane]
+        if farm_reason_es is not None and farm_reason_en is not None:
+            msg = self.localize(ctx.language, farm_reason_es, farm_reason_en)
+            short = self.localize(
+                ctx.language,
+                f"Mejor farmear (no forzar {lane.upper()})",
+                f"Farm instead (skip {lane.upper()})",
             )
             return CoachingAdvice(
                 rule_id=self.rule_id,
                 category=self.category,
-                priority=AdvicePriority.LOW,
+                priority=AdvicePriority.HIGH,
                 message=msg,
                 short_text=short,
-                source="rules",
+                source="hybrid",
                 cooldown_seconds=self.cooldown_seconds,
-                minimap_alert=MinimapAlert(label="WARD", color="#38bdf8"),
+                minimap_alert=MinimapAlert(
+                    label="FARM",
+                    color="#f59e0b",
+                    duration_seconds=5.0,
+                    x_ratio=coords[0],
+                    y_ratio=coords[1],
+                    marker_style="ping",
+                ),
                 game_time=ctx.game_state.game_time,
             )
 
-        return None
+        msg = self.localize(
+            ctx.language,
+            f"¡Sí, vale la pena gankear {lane} ahora! Tenés buena vida "
+            "y ventana favorable.",
+            f"Yes, ganking {lane} is worth it now! Good HP and strong angle.",
+        )
+        short = self.localize(
+            ctx.language,
+            f"¡Gank rentable en {lane.upper()}!",
+            f"Good gank in {lane.upper()}!",
+        )
+        return CoachingAdvice(
+            rule_id=self.rule_id,
+            category=self.category,
+            priority=AdvicePriority.HIGH,
+            message=msg,
+            short_text=short,
+            source="hybrid",
+            cooldown_seconds=self.cooldown_seconds,
+            minimap_alert=MinimapAlert(
+                label=f"GANK {lane.upper()}",
+                color="#22c55e",
+                duration_seconds=6.0,
+                x_ratio=coords[0],
+                y_ratio=coords[1],
+                marker_style="ping",
+            ),
+            game_time=ctx.game_state.game_time,
+        )
 
 
 class GankOpportunityRule(BaseRule):
@@ -465,7 +670,7 @@ class GankOpportunityRule(BaseRule):
     rule_id = "gank_opportunity"
     category = AdviceCategory.GANK
     priority = AdvicePriority.HIGH
-    cooldown_seconds = 35.0
+    cooldown_seconds = 55.0
 
     _LANE_NAMES_ES: dict[str, str] = {
         "top": "top",
@@ -474,11 +679,15 @@ class GankOpportunityRule(BaseRule):
     }
 
     def evaluate(self, ctx: RuleContext) -> CoachingAdvice | None:
-        if ctx.vision is None or ctx.game_state.active_player.is_dead:
+        if (
+            ctx.vision is None
+            or ctx.game_state.active_player.is_dead
+            or ctx.vision.gank_ping_detected
+        ):
             return None
 
         lane = ctx.vision.gank_opportunity.strip().lower()
-        if lane not in ("top", "mid", "bot") or ctx.vision.confidence < 0.6:
+        if lane not in ("top", "mid", "bot") or ctx.vision.confidence < 0.65:
             return None
 
         role = ctx.game_state.active_player.position.upper()
@@ -497,6 +706,7 @@ class GankOpportunityRule(BaseRule):
                 "Look for an angle now.",
             )
 
+        coords = LANE_MINIMAP_COORDS[lane]
         short = self.localize(
             ctx.language,
             f"Gank disponible en {lane.upper()}",
@@ -510,7 +720,14 @@ class GankOpportunityRule(BaseRule):
             short_text=short,
             source="hybrid",
             cooldown_seconds=self.cooldown_seconds,
-            minimap_alert=MinimapAlert(label=f"GANK {lane.upper()}", color="#22c55e"),
+            minimap_alert=MinimapAlert(
+                label=f"GANK {lane.upper()}",
+                color="#22c55e",
+                duration_seconds=6.0,
+                x_ratio=coords[0],
+                y_ratio=coords[1],
+                marker_style="ping",
+            ),
             game_time=ctx.game_state.game_time,
         )
 
@@ -597,6 +814,7 @@ class RuleEngine:
             LowHealthDangerRule(),
             BaronObjectiveRule(),
             DragonObjectiveRule(),
+            GankPingEvaluationRule(),
             TeamfightRule(),
             GankOpportunityRule(),
             RotationOpportunityRule(),

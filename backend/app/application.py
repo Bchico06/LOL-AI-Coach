@@ -12,6 +12,7 @@ from backend.capture.capture_manager import CaptureService
 from backend.capture.window_detector import WindowService
 from backend.coach.event_dispatcher import CoachService
 from backend.config import ConfigLoader
+from backend.league.champ_select import ChampSelectService
 from backend.league.data_service import LeagueDataService
 from backend.league.watcher import LeagueWatcher
 from backend.logging.logger import LoggerFactory
@@ -183,6 +184,7 @@ class Application:
         """Instantiate all v1.0 background services from ``context``."""
         return [
             LeagueWatcher(context),
+            ChampSelectService(context),
             LeagueDataService(context),
             CaptureService(context),
             VisionService(context),

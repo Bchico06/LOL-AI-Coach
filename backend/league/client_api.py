@@ -106,6 +106,7 @@ class LeagueClientAPI:
             timeout=self._settings.request_timeout,
         )
         self._credentials: LockfileCredentials | None = None
+        self._champion_summary: dict[int, str] | None = None
 
     def close(self) -> None:
         """Close the underlying HTTP client if owned by this instance."""
@@ -200,6 +201,129 @@ class LeagueClientAPI:
             return None
 
         return payload if isinstance(payload, dict) else None
+
+    def get_champ_select_session(self) -> dict[str, Any] | None:
+        """Query LCU ``/lol-champ-select/v1/session`` during Champion Select."""
+        creds = self._ensure_credentials()
+        if creds is None:
+            return None
+        data = self._lcu_get(creds, "/lol-champ-select/v1/session")
+        return data if isinstance(data, dict) else None
+
+    def get_champion_summary(self) -> dict[int, str]:
+        """Fetch and cache the local LCU champion ID -> name catalog."""
+        if self._champion_summary is not None:
+            return dict(self._champion_summary)
+        creds = self._ensure_credentials()
+        if creds is None:
+            return {}
+        data = self._lcu_get(
+            creds,
+            "/lol-game-data/assets/v1/champion-summary.json",
+        )
+        if not isinstance(data, list):
+            return {}
+        mapping: dict[int, str] = {}
+        for item in data:
+            if not isinstance(item, dict):
+                continue
+            try:
+                champ_id = int(item.get("id", 0))
+            except (TypeError, ValueError):
+                continue
+            name = str(item.get("name", "")).strip()
+            if champ_id > 0 and name:
+                mapping[champ_id] = name
+        if mapping:
+            self._champion_summary = mapping
+        return dict(mapping)
+
+    def apply_rune_page(
+        self,
+        name: str,
+        primary_style_id: int,
+        sub_style_id: int,
+        selected_perk_ids: list[int],
+    ) -> bool:
+        """Create/replace an editable LCU rune page and select it as current."""
+        creds = self._ensure_credentials()
+        if creds is None:
+            return False
+
+        pages = self._lcu_get(creds, "/lol-perks/v1/pages")
+        editable_pages: list[dict[str, Any]] = [
+            page
+            for page in (pages if isinstance(pages, list) else [])
+            if isinstance(page, dict)
+            and page.get("isEditable")
+            and page.get("isDeletable")
+        ]
+
+        # Clean up any previous page created by LOL AI Coach first
+        for page in editable_pages:
+            if str(page.get("name", "")).startswith("LOL AI Coach"):
+                self._lcu_request(
+                    creds,
+                    "DELETE",
+                    f"/lol-perks/v1/pages/{page['id']}",
+                )
+
+        body = {
+            "name": name,
+            "primaryStyleId": primary_style_id,
+            "subStyleId": sub_style_id,
+            "selectedPerkIds": list(selected_perk_ids),
+            "current": True,
+        }
+        status, created = self._lcu_request(
+            creds,
+            "POST",
+            "/lol-perks/v1/pages",
+            json_body=body,
+        )
+
+        # If rune page slots are full, replace the currently active editable page
+        if status not in (200, 201) and editable_pages:
+            target_page = next(
+                (p for p in editable_pages if p.get("current")),
+                editable_pages[-1],
+            )
+            self._lcu_request(
+                creds,
+                "DELETE",
+                f"/lol-perks/v1/pages/{target_page['id']}",
+            )
+            status, created = self._lcu_request(
+                creds,
+                "POST",
+                "/lol-perks/v1/pages",
+                json_body=body,
+            )
+
+        if status not in (200, 201) or not isinstance(created, dict):
+            self._logger.warning(
+                "LCU rejected automatic rune page '%s' (HTTP %s).",
+                name,
+                status,
+            )
+            return False
+
+        page_id = created.get("id")
+        if page_id is not None:
+            self._lcu_request(
+                creds,
+                "PUT",
+                "/lol-perks/v1/currentpage",
+                json_body=page_id,
+            )
+        return True
+
+    def _ensure_credentials(self) -> LockfileCredentials | None:
+        """Return cached or freshly discovered LCU credentials."""
+        if self._credentials is not None:
+            return self._credentials
+        self._credentials = self.discover_credentials()
+        return self._credentials
 
     def is_game_process_running(self) -> bool:
         """Return whether the League game executable process is running."""
@@ -318,29 +442,46 @@ class LeagueClientAPI:
         endpoint: str,
     ) -> Any:
         """Send an authenticated GET request to the LCU API."""
+        status, data = self._lcu_request(credentials, "GET", endpoint)
+        return data if status == 200 else None
+
+    def _lcu_request(
+        self,
+        credentials: LockfileCredentials,
+        method: str,
+        endpoint: str,
+        json_body: Any = None,
+    ) -> tuple[int, Any]:
+        """Send an authenticated HTTP request to the local LCU API."""
         url = f"{credentials.base_url}{endpoint}"
         try:
-            response = self._http_client.get(
-                url,
+            response = self._http_client.request(
+                method=method,
+                url=url,
                 auth=("riot", credentials.password),
+                json=json_body,
             )
         except httpx.HTTPError as exc:
-            self._logger.debug("LCU request failed (%s): %s", endpoint, exc)
-            return None
+            self._logger.debug("LCU %s %s failed: %s", method, endpoint, exc)
+            return 0, None
 
-        if response.status_code != 200:
+        if response.status_code not in (200, 201, 204):
             self._logger.debug(
-                "LCU endpoint %s returned status %s.",
+                "LCU %s %s returned status %s.",
+                method,
                 endpoint,
                 response.status_code,
             )
-            return None
+            return response.status_code, None
+
+        if response.status_code == 204 or not response.content:
+            return response.status_code, None
 
         try:
-            return response.json()
+            return response.status_code, response.json()
         except ValueError:
-            self._logger.debug("Invalid JSON returned by LCU endpoint %s.", endpoint)
-            return None
+            self._logger.debug("Invalid JSON returned by LCU %s %s.", method, endpoint)
+            return response.status_code, None
 
     def _discover_from_processes(self) -> LockfileCredentials | None:
         """Inspect running League processes for LCU auth arguments or lockfile."""
