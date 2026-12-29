@@ -193,5 +193,16 @@ def test_voice_service_speaks_respects_cooldown_and_preempts_critical(
     service.step()
     assert synth.synthesized[-1] == "Recall with 1600 gold."
 
+    # Runtime mute via System Tray cancels active playback and blocks new speech
+    context.event_bus.emit(EventType.TOGGLE_TTS)
+    assert service.is_muted is True
+    assert player.is_playing() is False
+
+    context.event_bus.emit(EventType.ADVICE_READY, payload={"advice": critical})
+    assert service.queue.size() == 0
+
+    context.event_bus.emit(EventType.TOGGLE_TTS)
+    assert service.is_muted is False
+
     service.on_stop()
     assert service.queue.size() == 0

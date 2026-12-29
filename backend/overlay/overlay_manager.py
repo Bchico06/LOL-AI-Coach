@@ -87,6 +87,8 @@ class OverlaySnapshot:
     indicators: OverlayIndicators | None
     target_rect: Rect | None
     visible: bool
+    user_hidden: bool = False
+    tts_muted: bool = False
 
 
 class OverlayStateStore:
@@ -107,6 +109,24 @@ class OverlayStateStore:
         self._indicators: OverlayIndicators | None = None
         self._target_rect: Rect | None = None
         self._visible: bool = False
+        self._user_hidden: bool = False
+        self._tts_muted: bool = False
+
+    def toggle_user_hidden(self, hidden: bool | None = None) -> bool:
+        """Toggle or explicitly set user-controlled overlay visibility override."""
+        with self._lock:
+            self._user_hidden = (
+                bool(hidden) if isinstance(hidden, bool) else not self._user_hidden
+            )
+            return self._user_hidden
+
+    def set_tts_muted(self, muted: bool | None = None) -> bool:
+        """Toggle or explicitly record TTS mute state for tray menu sync."""
+        with self._lock:
+            self._tts_muted = (
+                bool(muted) if isinstance(muted, bool) else not self._tts_muted
+            )
+            return self._tts_muted
 
     def set_coach_state(self, state: AppState) -> None:
         """Update displayed coach lifecycle state."""
@@ -197,14 +217,24 @@ class OverlayStateStore:
                 minimap_marker=self._minimap_marker,
                 indicators=self._indicators,
                 target_rect=self._target_rect,
-                visible=self._visible,
+                visible=self._visible and not self._user_hidden,
+                user_hidden=self._user_hidden,
+                tts_muted=self._tts_muted,
             )
+
+
+TrayCommandCallback = Callable[[dict[str, Any]], None]
 
 
 class OverlayBackendInterface(Protocol):
     """Contract for GUI or headless overlay rendering backends."""
 
-    def start(self, store: OverlayStateStore, settings: OverlaySettings) -> None:
+    def start(
+        self,
+        store: OverlayStateStore,
+        settings: OverlaySettings,
+        on_command: TrayCommandCallback | None = None,
+    ) -> None:
         """Start rendering snapshots from ``store`` without blocking caller."""
         ...
 
@@ -224,11 +254,23 @@ class HeadlessOverlayBackend:
         """Initialize headless tracker."""
         self._running = False
         self._store: OverlayStateStore | None = None
+        self._on_command: TrayCommandCallback | None = None
 
-    def start(self, store: OverlayStateStore, settings: OverlaySettings) -> None:
+    def start(
+        self,
+        store: OverlayStateStore,
+        settings: OverlaySettings,
+        on_command: TrayCommandCallback | None = None,
+    ) -> None:
         """Mark backend as running and retain the state store."""
         self._store = store
+        self._on_command = on_command
         self._running = True
+
+    def simulate_command(self, command: dict[str, Any]) -> None:
+        """Invoke the registered tray command callback (for testing)."""
+        if self._on_command is not None:
+            self._on_command(command)
 
     def stop(self) -> None:
         """Mark backend as stopped."""
@@ -289,6 +331,8 @@ def serialize_snapshot(
         "coach_state": snapshot.coach_state.name,
         "state_color": _STATE_COLORS.get(snapshot.coach_state, "#38bdf8"),
         "visible": snapshot.visible,
+        "user_hidden": snapshot.user_hidden,
+        "tts_muted": snapshot.tts_muted,
         "opacity": settings.opacity,
         "show_indicators": settings.show_indicators,
         "show_minimap_alerts": settings.show_minimap_alerts,
@@ -320,10 +364,16 @@ class PySide6OverlayBackend:
         self._logger = logger or logging.getLogger(__name__)
         self._process: subprocess.Popen[str] | None = None
         self._pump_thread: threading.Thread | None = None
+        self._cmd_thread: threading.Thread | None = None
         self._stop_event = threading.Event()
 
-    def start(self, store: OverlayStateStore, settings: OverlaySettings) -> None:
-        """Launch the PySide6 overlay child process and snapshot pump thread."""
+    def start(
+        self,
+        store: OverlayStateStore,
+        settings: OverlaySettings,
+        on_command: TrayCommandCallback | None = None,
+    ) -> None:
+        """Launch the PySide6 overlay + System Tray child process."""
         if self.is_running():
             return
 
@@ -332,7 +382,7 @@ class PySide6OverlayBackend:
             self._process = subprocess.Popen(
                 [sys.executable, "-m", "backend.overlay.qt_runner"],
                 stdin=subprocess.PIPE,
-                stdout=subprocess.DEVNULL,
+                stdout=subprocess.PIPE,
                 stderr=subprocess.DEVNULL,
                 text=True,
                 encoding="utf-8",
@@ -349,6 +399,15 @@ class PySide6OverlayBackend:
             daemon=True,
         )
         self._pump_thread.start()
+
+        if on_command is not None:
+            self._cmd_thread = threading.Thread(
+                target=self._read_commands,
+                args=(on_command,),
+                name="PySide6TrayCommands",
+                daemon=True,
+            )
+            self._cmd_thread.start()
 
     def stop(self) -> None:
         """Gracefully terminate the PySide6 overlay child process."""
@@ -378,6 +437,33 @@ class PySide6OverlayBackend:
                 proc.wait(timeout=1.0)
             except subprocess.TimeoutExpired:
                 proc.kill()
+
+        if self._cmd_thread is not None and self._cmd_thread.is_alive():
+            self._cmd_thread.join(timeout=1.0)
+
+    def _read_commands(self, on_command: TrayCommandCallback) -> None:
+        """Read newline-delimited JSON tray commands from child stdout."""
+        proc = self._process
+        if proc is None or proc.stdout is None:
+            return
+        try:
+            for raw_line in proc.stdout:
+                if self._stop_event.is_set():
+                    break
+                line = raw_line.strip()
+                if not line:
+                    continue
+                try:
+                    cmd = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                if isinstance(cmd, dict):
+                    try:
+                        on_command(cmd)
+                    except Exception:
+                        self._logger.exception("Error handling tray command: %s", cmd)
+        except OSError:
+            pass
 
     def is_running(self) -> bool:
         """Return whether the PySide6 overlay child process is alive."""
@@ -447,7 +533,11 @@ class OverlayService(BackgroundService):
     def on_start(self) -> None:
         """Start the configured overlay rendering backend if enabled."""
         if self._context.settings.overlay.enabled:
-            self._backend.start(self._store, self._context.settings.overlay)
+            self._backend.start(
+                self._store,
+                self._context.settings.overlay,
+                on_command=self._handle_tray_command,
+            )
 
     def on_stop(self) -> None:
         """Unsubscribe from events and shut down the overlay backend."""
@@ -468,6 +558,8 @@ class OverlayService(BackgroundService):
         bus.subscribe(EventType.GAME_WINDOW_LOST, self._handle_window_lost)
         bus.subscribe(EventType.GAME_STATE_UPDATED, self._handle_game_state)
         bus.subscribe(EventType.ADVICE_READY, self._handle_advice_ready)
+        bus.subscribe(EventType.TOGGLE_OVERLAY, self._handle_toggle_overlay)
+        bus.subscribe(EventType.TOGGLE_TTS, self._handle_toggle_tts)
         bus.subscribe(EventType.MATCH_ENDED, self._handle_window_lost)
         bus.subscribe(EventType.CLIENT_CLOSED, self._handle_window_lost)
         self._subscribed = True
@@ -482,6 +574,8 @@ class OverlayService(BackgroundService):
         bus.unsubscribe(EventType.GAME_WINDOW_LOST, self._handle_window_lost)
         bus.unsubscribe(EventType.GAME_STATE_UPDATED, self._handle_game_state)
         bus.unsubscribe(EventType.ADVICE_READY, self._handle_advice_ready)
+        bus.unsubscribe(EventType.TOGGLE_OVERLAY, self._handle_toggle_overlay)
+        bus.unsubscribe(EventType.TOGGLE_TTS, self._handle_toggle_tts)
         bus.unsubscribe(EventType.MATCH_ENDED, self._handle_window_lost)
         bus.unsubscribe(EventType.CLIENT_CLOSED, self._handle_window_lost)
         self._subscribed = False
@@ -511,4 +605,37 @@ class OverlayService(BackgroundService):
                 advice=advice,
                 alert_duration=self._context.settings.overlay.alert_duration_seconds,
                 region_calculator=self._regions,
+            )
+
+    def _handle_toggle_overlay(self, event: Event) -> None:
+        hidden = event.payload.get("hidden")
+        new_hidden = self._store.toggle_user_hidden(
+            hidden=hidden if isinstance(hidden, bool) else None
+        )
+        self._logger.info(
+            "Overlay %s by user.",
+            "hidden" if new_hidden else "shown",
+        )
+
+    def _handle_toggle_tts(self, event: Event) -> None:
+        muted = event.payload.get("muted")
+        self._store.set_tts_muted(muted=muted if isinstance(muted, bool) else None)
+
+    def _handle_tray_command(self, command: dict[str, Any]) -> None:
+        """Translate System Tray commands into decoupled EventBus events."""
+        action = str(command.get("action", "")).strip().lower()
+        if action == "toggle_overlay":
+            self._context.event_bus.emit(
+                EventType.TOGGLE_OVERLAY,
+                source="SystemTray",
+            )
+        elif action == "toggle_tts":
+            self._context.event_bus.emit(
+                EventType.TOGGLE_TTS,
+                source="SystemTray",
+            )
+        elif action == "quit":
+            self._context.event_bus.emit(
+                EventType.SHUTDOWN_REQUESTED,
+                source="SystemTray",
             )

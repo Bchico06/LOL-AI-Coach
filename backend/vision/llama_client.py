@@ -52,23 +52,26 @@ class LlamaClient:
             self._http_client.close()
 
     def health_check(self) -> bool:
-        """Query ``GET /health`` on the local llama.cpp server."""
+        """Verify local llama.cpp or Ollama OpenAI-compatible server health."""
         try:
             response = self._http_client.get("/health")
+            if response.status_code == 200:
+                try:
+                    payload = response.json()
+                except ValueError:
+                    return True
+                if isinstance(payload, dict) and "status" in payload:
+                    return str(payload["status"]).lower() == "ok"
+                return True
         except httpx.HTTPError:
             return False
 
-        if response.status_code != 200:
-            return False
-
+        # Fallback for Ollama and other OpenAI-compatible local servers.
         try:
-            payload = response.json()
-        except ValueError:
-            return True
-
-        if isinstance(payload, dict) and "status" in payload:
-            return str(payload["status"]).lower() == "ok"
-        return True
+            models_resp = self._http_client.get("/v1/models")
+            return models_resp.status_code == 200
+        except httpx.HTTPError:
+            return False
 
     def encode_image_data_url(
         self,

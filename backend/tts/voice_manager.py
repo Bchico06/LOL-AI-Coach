@@ -230,6 +230,7 @@ class VoiceService(BackgroundService):
         self._lock = threading.Lock()
         self._current_item: VoiceItem | None = None
         self._last_spoken_at: float | None = None
+        self._muted: bool = False
         self._warned_unavailable = False
         self._subscribed = False
         self._subscribe_events()
@@ -238,6 +239,12 @@ class VoiceService(BackgroundService):
     def queue(self) -> VoiceQueue:
         """Expose the internal :class:`VoiceQueue` for inspection/testing."""
         return self._queue
+
+    @property
+    def is_muted(self) -> bool:
+        """Return whether voice output is currently muted at runtime."""
+        with self._lock:
+            return self._muted
 
     def cancel_current(self) -> None:
         """Immediately stop the currently playing utterance."""
@@ -263,7 +270,7 @@ class VoiceService(BackgroundService):
     def step(self) -> None:
         """Dequeue and play the next eligible advice when cooldown allows."""
         tts_cfg = self._context.settings.tts
-        if not tts_cfg.enabled:
+        if not tts_cfg.enabled or self.is_muted:
             return
 
         if self._player.is_playing():
@@ -314,11 +321,12 @@ class VoiceService(BackgroundService):
             self._last_spoken_at = self._clock()
 
     def _subscribe_events(self) -> None:
-        """Subscribe to advice and teardown events on the event bus."""
+        """Subscribe to advice, user control, and teardown events."""
         if self._subscribed:
             return
         bus = self._context.event_bus
         bus.subscribe(EventType.ADVICE_READY, self._handle_advice_ready)
+        bus.subscribe(EventType.TOGGLE_TTS, self._handle_toggle_tts)
         bus.subscribe(EventType.MATCH_ENDED, self._handle_match_stopped)
         bus.subscribe(EventType.CLIENT_CLOSED, self._handle_match_stopped)
         bus.subscribe(EventType.APP_STOPPING, self._handle_match_stopped)
@@ -330,6 +338,7 @@ class VoiceService(BackgroundService):
             return
         bus = self._context.event_bus
         bus.unsubscribe(EventType.ADVICE_READY, self._handle_advice_ready)
+        bus.unsubscribe(EventType.TOGGLE_TTS, self._handle_toggle_tts)
         bus.unsubscribe(EventType.MATCH_ENDED, self._handle_match_stopped)
         bus.unsubscribe(EventType.CLIENT_CLOSED, self._handle_match_stopped)
         bus.unsubscribe(EventType.APP_STOPPING, self._handle_match_stopped)
@@ -337,7 +346,7 @@ class VoiceService(BackgroundService):
 
     def _handle_advice_ready(self, event: Event) -> None:
         """Queue incoming coaching advice and preempt lower-priority speech."""
-        if not self._context.settings.tts.enabled:
+        if not self._context.settings.tts.enabled or self.is_muted:
             return
         advice = event.payload.get("advice")
         if not isinstance(advice, CoachingAdvice):
@@ -360,6 +369,22 @@ class VoiceService(BackgroundService):
             priority=advice.priority,
             advice_id=advice.advice_id,
         )
+
+    def _handle_toggle_tts(self, event: Event) -> None:
+        """Mute or unmute TTS playback on user toggle events."""
+        explicit = event.payload.get("muted")
+        with self._lock:
+            self._muted = (
+                bool(explicit) if isinstance(explicit, bool) else not self._muted
+            )
+            muted = self._muted
+
+        if muted:
+            self._queue.clear()
+            self.cancel_current()
+            self._logger.info("Voice output muted by user.")
+        else:
+            self._logger.info("Voice output unmuted by user.")
 
     def _handle_match_stopped(self, _event: Event) -> None:
         """Clear pending queue and stop audio when a match ends."""

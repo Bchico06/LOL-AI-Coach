@@ -42,6 +42,11 @@ class EventType(StrEnum):
     VISION_ANALYZED = "vision.analyzed"
     ADVICE_READY = "coach.advice_ready"
 
+    # Interactive user control events (e.g., System Tray)
+    TOGGLE_TTS = "control.toggle_tts"
+    TOGGLE_OVERLAY = "control.toggle_overlay"
+    SHUTDOWN_REQUESTED = "control.shutdown_requested"
+
 
 @dataclass(frozen=True, slots=True)
 class Event:

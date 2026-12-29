@@ -281,3 +281,25 @@ def test_application_end_to_end_full_v1_coaching_pipeline(
     assert app.state_machine.get_state() == AppState.SHUTDOWN
     assert all(not service.is_running() for service in app.services)
     assert overlay_backend.is_running() is False
+
+
+def test_application_stops_on_shutdown_requested_event(
+    app_context: ApplicationContext,
+) -> None:
+    """Emitting SHUTDOWN_REQUESTED from System Tray exits Application.run() cleanly."""
+    app = Application(context=app_context, services=[])
+
+    def trigger_shutdown() -> None:
+        app_context.event_bus.emit(
+            EventType.SHUTDOWN_REQUESTED,
+            source="SystemTray",
+        )
+
+    timer = threading.Timer(0.05, trigger_shutdown)
+    timer.start()
+    try:
+        app.run()
+    finally:
+        timer.cancel()
+
+    assert app.state_machine.get_state() == AppState.SHUTDOWN

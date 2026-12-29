@@ -167,3 +167,51 @@ def test_overlay_service_tracks_state_indicators_alerts_and_expiry(
 
     service.on_stop()
     assert backend.is_running() is False
+
+
+def test_overlay_system_tray_commands_emit_control_events(
+    app_context: ApplicationContext,
+) -> None:
+    """Tray actions emit TOGGLE_OVERLAY, TOGGLE_TTS, and SHUTDOWN_REQUESTED."""
+    overlay_cfg = OverlaySettings(enabled=True)
+    settings = app_context.settings.model_copy(update={"overlay": overlay_cfg})
+    context = replace(app_context, settings=settings)
+
+    backend = HeadlessOverlayBackend()
+    service = OverlayService(context, backend=backend)
+    service.on_start()
+
+    seen: list[EventType] = []
+    for ev_type in (
+        EventType.TOGGLE_OVERLAY,
+        EventType.TOGGLE_TTS,
+        EventType.SHUTDOWN_REQUESTED,
+    ):
+        context.event_bus.subscribe(ev_type, lambda e: seen.append(e.type))
+
+    context.event_bus.emit(EventType.MATCH_STARTED)
+    context.event_bus.emit(
+        EventType.GAME_WINDOW_FOUND,
+        payload={"window": _sample_window()},
+    )
+    assert service.store.snapshot().visible is True
+
+    backend.simulate_command({"action": "toggle_overlay"})
+    assert service.store.snapshot().user_hidden is True
+    assert service.store.snapshot().visible is False
+
+    backend.simulate_command({"action": "toggle_overlay"})
+    assert service.store.snapshot().user_hidden is False
+    assert service.store.snapshot().visible is True
+
+    backend.simulate_command({"action": "toggle_tts"})
+    assert service.store.snapshot().tts_muted is True
+
+    backend.simulate_command({"action": "quit"})
+    assert seen == [
+        EventType.TOGGLE_OVERLAY,
+        EventType.TOGGLE_OVERLAY,
+        EventType.TOGGLE_TTS,
+        EventType.SHUTDOWN_REQUESTED,
+    ]
+    service.on_stop()

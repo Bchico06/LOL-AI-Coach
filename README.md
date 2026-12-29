@@ -13,7 +13,7 @@ Coach de IA para **League of Legends** diseñado para ejecutarse **100% en local
 - **Decision Engine (`Sprint 7`)**: `RuleEngine` determinístico (<1 ms) con 8 reglas tácticas localizadas (`es`/`en`): Dragón, Barón, Recall, Peligro por baja vida, Rotaciones/MIA, Teamfights, Nivel 6/Definitiva y Control Wards.
 - **Coach Engine & Memory (`Sprints 8 & 11`)**: `CoachEngine` fusionando `GameState` + `VisionAnalysis` + `GameMemory` (cooldowns por regla, anti-repetición y bypass para alertas `CRITICAL`), más historial persistido en SQLite (`CoachDatabase`).
 - **Piper TTS (`Sprint 9`)**: `VoiceService` con `VoiceQueue` por prioridades, deduplicación, cooldown, escalado de volumen PCM, reproducción asíncrona en Windows y preempción/cancelación inmediata ante alertas críticas.
-- **Overlay PySide6 (`Sprint 10`)**: overlay transparente, sin bordes, *always-on-top* y *click-through* que no bloquea la aplicación ni roba foco al juego; muestra alertas, indicadores en vivo, estado del coach y resaltado sobre el minimapa.
+- **Overlay PySide6 y System Tray (`Sprint 10`)**: overlay transparente, sin bordes, *always-on-top* y *click-through* en subproceso dedicado que no bloquea la aplicación ni roba foco al juego; muestra alertas, indicadores en vivo, estado del coach, resaltado sobre el minimapa e ícono en bandeja del sistema para ocultar overlay, silenciar voz o salir.
 - **Optimización y Perfiles (`Sprints 12 & 13`)**: `TTLCache`, `CycleProfiler`, benchmark automatizado (`scripts/benchmark.py`, ciclo completo <1 ms frente al presupuesto de 300 ms), idioma `es`/`en` y perfiles YAML (`balanced`, `performance`, `detailed`).
 - **Testing y Packaging (`Sprints 14 & 15`)**: cobertura >80% en `backend/`, spec de PyInstaller (`lol_ai_coach.spec`), script de build (`scripts/build_exe.py`), instalador Windows Inno Setup (`scripts/installer.iss`), `setup.bat`/`run.bat` y `AutoUpdater` contra GitHub Releases.
 
@@ -81,4 +81,8 @@ Editá [config/settings.yaml](config/settings.yaml) o elegí un perfil en `app.p
 
 # Empaquetado Windows (requiere pip install pyinstaller)
 .\.venv\Scripts\python.exe scripts/build_exe.py
+
+# Verificar o instalar modelos locales (Piper TTS + Ollama)
+.\.venv\Scripts\python.exe scripts/setup_models.py --check
+.\.venv\Scripts\python.exe scripts/setup_models.py --piper
 ```
