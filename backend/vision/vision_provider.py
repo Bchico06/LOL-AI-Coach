@@ -38,6 +38,8 @@ class VisionAnalysis(BaseModel):
     phase_hint: str = "unknown"
     threat_level: VisionThreatLevel = VisionThreatLevel.LOW
     in_teamfight: bool = False
+    gank_opportunity: str = "none"
+    recommended_action: str = ""
     minimap: MinimapObservation = Field(default_factory=MinimapObservation)
     key_observations: list[str] = Field(default_factory=list)
     recommended_focus: str = ""
@@ -52,9 +54,9 @@ class VisionAnalysis(BaseModel):
 class VisionProvider(ABC):
     """Abstract interface isolating AI vision backends from the application.
 
-    Concrete providers (e.g., :class:`QwenProvider` over ``llama.cpp``) must
-    implement this interface so models can be swapped without affecting any
-    other module.
+    Concrete providers (e.g., :class:`QwenProvider` over ``llama.cpp`` or
+    local Ollama) must implement this interface so models can be swapped
+    without affecting any other module.
     """
 
     @property

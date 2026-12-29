@@ -30,14 +30,16 @@ capture:
 
 vision:
   enabled: true
-  endpoint: http://127.0.0.1:8080
-  timeout: 30
-  model: qwen2.5-vl
-  max_tokens: 384
+  endpoint: http://127.0.0.1:11434
+  timeout: 90
+  model: qwen3.5:2b
+  api_style: auto
+  disable_thinking: true
+  max_tokens: 256
   temperature: 0.1
-  jpeg_quality: 80
-  max_image_width: 768
-  min_analysis_interval: 2.0
+  jpeg_quality: 75
+  max_image_width: 512
+  min_analysis_interval: 5.0
 
 tts:
   enabled: true

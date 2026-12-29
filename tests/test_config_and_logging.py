@@ -18,7 +18,7 @@ def test_load_default_settings_yaml() -> None:
     assert settings.app.name == "LOL AI Coach"
     assert settings.capture.fps == 1
     assert settings.league.poll_interval > 0
-    assert settings.vision.endpoint == "http://127.0.0.1:8080"
+    assert settings.vision.endpoint.startswith("http://127.0.0.1:")
 
 
 def test_load_minimal_yaml_uses_league_and_capture_defaults(tmp_path: Path) -> None:

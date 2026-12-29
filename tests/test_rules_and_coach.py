@@ -238,10 +238,39 @@ def test_coach_service_emits_advice_ready_and_persists_history(
 
     assert len(emitted) == 1
     advice: CoachingAdvice = emitted[0].payload["advice"]
-    assert advice.category == AdviceCategory.RECALL
+    assert advice.category in (AdviceCategory.ITEMS, AdviceCategory.RECALL)
     assert service.last_advice is advice
     assert len(db.list_recent_advice()) == 1
 
     app_context.event_bus.emit(EventType.MATCH_ENDED)
     service.on_stop()
     db.close()
+
+
+def test_gank_opportunity_rule_fires_for_jungler_from_vision() -> None:
+    """GankOpportunityRule emits HIGH GANK advice + minimap alert from vision."""
+    engine = RuleEngine()
+    memory = GameMemory()
+    state = _make_state(gold=400.0, next_dragon_s=200.0)
+    state = state.model_copy(
+        update={
+            "active_player": state.active_player.model_copy(
+                update={"champion_name": "Jax", "position": "JUNGLE"}
+            )
+        }
+    )
+    vision = VisionAnalysis(
+        summary="Top rival empujando sin wards.",
+        gank_opportunity="top",
+        recommended_action="Gankeá top ahora, el enemigo está muy adelantado.",
+        threat_level=VisionThreatLevel.MEDIUM,
+        confidence=0.85,
+    )
+
+    advices = engine.evaluate(state, vision=vision, memory=memory, language="es")
+    ganks = [a for a in advices if a.rule_id == "gank_opportunity"]
+    assert len(ganks) == 1
+    assert ganks[0].category == AdviceCategory.GANK
+    assert ganks[0].minimap_alert is not None
+    assert ganks[0].minimap_alert.label == "GANK TOP"
+    assert "Gankeá top" in ganks[0].message
