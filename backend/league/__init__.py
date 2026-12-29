@@ -1,6 +1,22 @@
-"""League of Legends client detection and API integration package."""
+"""League of Legends client detection, live data, and GameState package."""
 
 from .client_api import LeagueClientAPI, LockfileParser
+from .data_service import LeagueDataService
+from .game_state import (
+    AbilityInfo,
+    ActivePlayerState,
+    ChampionStats,
+    CooldownState,
+    GameEventRecord,
+    GameState,
+    GameStateBuilder,
+    ItemInfo,
+    KDAScore,
+    ObjectivesState,
+    ObjectiveTimers,
+    PlayerState,
+    SummonerSpellInfo,
+)
 from .models import (
     LeaguePhase,
     LeagueStatusSnapshot,
@@ -10,11 +26,25 @@ from .models import (
 from .watcher import LeagueWatcher
 
 __all__ = [
+    "AbilityInfo",
+    "ActivePlayerState",
+    "ChampionStats",
+    "CooldownState",
+    "GameEventRecord",
+    "GameState",
+    "GameStateBuilder",
+    "ItemInfo",
+    "KDAScore",
     "LeagueClientAPI",
+    "LeagueDataService",
     "LeaguePhase",
     "LeagueStatusSnapshot",
     "LeagueWatcher",
     "LiveGameStats",
     "LockfileCredentials",
     "LockfileParser",
+    "ObjectiveTimers",
+    "ObjectivesState",
+    "PlayerState",
+    "SummonerSpellInfo",
 ]

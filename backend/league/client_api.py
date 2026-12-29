@@ -180,6 +180,27 @@ class LeagueClientAPI:
             map_terrain=str(payload.get("mapTerrain", "")),
         )
 
+    def get_all_game_data(self) -> dict[str, Any] | None:
+        """Query Riot's Live Client Data ``/liveclientdata/allgamedata`` API."""
+        url = (
+            f"{self._settings.live_client_url.rstrip('/')}"
+            "/liveclientdata/allgamedata"
+        )
+        try:
+            response = self._http_client.get(url)
+        except httpx.HTTPError:
+            return None
+
+        if response.status_code != 200:
+            return None
+
+        try:
+            payload = response.json()
+        except ValueError:
+            return None
+
+        return payload if isinstance(payload, dict) else None
+
     def is_game_process_running(self) -> bool:
         """Return whether the League game executable process is running."""
         for proc in psutil.process_iter(["name"]):

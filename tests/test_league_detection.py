@@ -34,6 +34,9 @@ class _FakeLeagueClient:
         self._index += 1
         return snapshot
 
+    def get_all_game_data(self) -> dict[str, Any] | None:
+        return None
+
     def close(self) -> None:
         self.closed = True
 

@@ -5,6 +5,7 @@ app:
 
 league:
   poll_interval: 2.0
+  game_data_poll_interval: 1.0
   request_timeout: 2.0
   live_client_url: https://127.0.0.1:2999
   lockfile_paths:
@@ -24,8 +25,15 @@ capture:
   capture_scoreboard: false
 
 vision:
+  enabled: true
   endpoint: http://127.0.0.1:8080
   timeout: 30
+  model: qwen2.5-vl
+  max_tokens: 384
+  temperature: 0.1
+  jpeg_quality: 80
+  max_image_width: 768
+  min_analysis_interval: 2.0
 
 tts:
   enabled: true

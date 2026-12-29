@@ -120,7 +120,7 @@ Captura estable a 1 FPS.
 
 # Sprint 5 - Vision
 
-Estado: ⬜ Pendiente
+Estado: 🟢 Completado
 
 ## Objetivo
 
@@ -128,12 +128,12 @@ Integrar Qwen.
 
 ## Tareas
 
-- [ ] VisionProvider
-- [ ] QwenProvider
-- [ ] Cliente llama.cpp
-- [ ] PromptBuilder
-- [ ] Respuesta JSON
-- [ ] Parser
+- [x] VisionProvider
+- [x] QwenProvider
+- [x] Cliente llama.cpp
+- [x] PromptBuilder
+- [x] Respuesta JSON
+- [x] Parser
 
 Resultado esperado
 
@@ -145,7 +145,7 @@ Recibir JSON estructurado.
 
 # Sprint 6 - League Data
 
-Estado: ⬜ Pendiente
+Estado: 🟢 Completado
 
 ## Objetivo
 
@@ -153,18 +153,18 @@ Construir el GameState.
 
 ## Datos
 
-- [ ] Campeón
-- [ ] Nivel
-- [ ] Oro
-- [ ] CS
-- [ ] Objetos
-- [ ] Hechizos
-- [ ] Cooldowns
-- [ ] Dragones
-- [ ] Barón
-- [ ] Torres
-- [ ] Tiempo
-- [ ] KDA
+- [x] Campeón
+- [x] Nivel
+- [x] Oro
+- [x] CS
+- [x] Objetos
+- [x] Hechizos
+- [x] Cooldowns
+- [x] Dragones
+- [x] Barón
+- [x] Torres
+- [x] Tiempo
+- [x] KDA
 
 Resultado esperado
 

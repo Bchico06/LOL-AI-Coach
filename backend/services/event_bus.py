@@ -31,6 +31,7 @@ class EventType(StrEnum):
     MATCH_STARTED = "league.match_started"
     MATCH_ENDED = "league.match_ended"
     PHASE_CHANGED = "league.phase_changed"
+    GAME_STATE_UPDATED = "league.game_state_updated"
 
     # Window and capture events
     GAME_WINDOW_FOUND = "window.game_found"

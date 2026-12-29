@@ -10,10 +10,12 @@ from backend.app.state_machine import StateMachine
 from backend.capture.capture_manager import CaptureService
 from backend.capture.window_detector import WindowService
 from backend.config import ConfigLoader
+from backend.league.data_service import LeagueDataService
 from backend.league.watcher import LeagueWatcher
 from backend.logging.logger import LoggerFactory
 from backend.services.background_service import BackgroundService
 from backend.services.event_bus import EventBus, EventType
+from backend.vision.vision_service import VisionService
 
 
 class Application:
@@ -127,8 +129,10 @@ class Application:
     def _build_default_services(
         context: ApplicationContext,
     ) -> list[BackgroundService]:
-        """Instantiate the core infrastructure services from ``context``."""
+        """Instantiate the registered background services from ``context``."""
         return [
             LeagueWatcher(context),
+            LeagueDataService(context),
             CaptureService(context),
+            VisionService(context),
         ]

@@ -17,6 +17,7 @@ class LeagueSettings(BaseModel):
     """Configuration for League of Legends client and live game detection."""
 
     poll_interval: float = Field(default=2.0, gt=0)
+    game_data_poll_interval: float = Field(default=1.0, gt=0)
     request_timeout: float = Field(default=2.0, gt=0)
     live_client_url: str = "https://127.0.0.1:2999"
     lockfile_paths: list[str] = Field(
@@ -45,8 +46,15 @@ class CaptureSettings(BaseModel):
 class VisionSettings(BaseModel):
     """Configuration for the local vision LLM server."""
 
+    enabled: bool = True
     endpoint: str
     timeout: int = Field(default=30, gt=0)
+    model: str = "qwen2.5-vl"
+    max_tokens: int = Field(default=384, ge=32)
+    temperature: float = Field(default=0.1, ge=0.0, le=2.0)
+    jpeg_quality: int = Field(default=80, ge=10, le=100)
+    max_image_width: int = Field(default=768, ge=128)
+    min_analysis_interval: float = Field(default=2.0, ge=0.1)
 
 
 class TTSSettings(BaseModel):

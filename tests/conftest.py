@@ -28,7 +28,11 @@ def test_settings(tmp_path: Path) -> Settings:
     """Provide fast, isolated settings targeting temporary directories."""
     return Settings(
         app=AppSettings(name="LOL AI Coach Test", version="0.1.0", debug=True),
-        league=LeagueSettings(poll_interval=0.05, request_timeout=0.5),
+        league=LeagueSettings(
+            poll_interval=0.05,
+            game_data_poll_interval=0.05,
+            request_timeout=0.5,
+        ),
         capture=CaptureSettings(
             fps=20.0,
             monitor=1,
@@ -39,7 +43,12 @@ def test_settings(tmp_path: Path) -> Settings:
             capture_hud=True,
             capture_scoreboard=False,
         ),
-        vision=VisionSettings(endpoint="http://127.0.0.1:8080", timeout=5),
+        vision=VisionSettings(
+            enabled=True,
+            endpoint="http://127.0.0.1:8080",
+            timeout=5,
+            min_analysis_interval=0.1,
+        ),
         tts=TTSSettings(enabled=False),
         overlay=OverlaySettings(enabled=False),
         coach=CoachSettings(repeat_seconds=5),

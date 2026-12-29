@@ -434,11 +434,9 @@ No eliminar capas de abstracción.
 
 # Próximo paso
 
-Los Sprints 1 a 4 (Config, Logger, EventBus, StateMachine, ApplicationContext, BackgroundService, Application, LeagueClientAPI, LeagueWatcher, WindowService y CaptureService) ya están implementados y cubiertos con tests.
+Los Sprints 1 a 6 (Infraestructura, League Detection, Window Service, Capture Service, Vision con Qwen2.5-VL vía `llama.cpp` y League Data / `GameState`) ya están implementados y cubiertos con tests.
 
-El siguiente sprint a implementar es el **Sprint 5 - Vision**:
+Los siguientes sprints a implementar son:
 
-- `backend/vision/vision_provider.py` (interfaz `VisionProvider`)
-- `backend/vision/llama_client.py` (cliente HTTP para `llama.cpp`)
-- `backend/vision/prompts.py` y `backend/vision/parser.py` (prompts y parser JSON)
-- `backend/vision/qwen_provider.py` (`QwenProvider` implementando `VisionProvider`)
+- **Sprint 7 - Decision Engine**: `backend/rules/base_rule.py`, `backend/rules/rule_engine.py` (reglas determinísticas de objetivos, recall, rotaciones, cooldowns y alertas)
+- **Sprint 8 - Coach Engine**: `backend/coach/coach_engine.py`, `backend/coach/event_dispatcher.py`, `backend/coach/prompt_builder.py` (fusión de `GameState` + Vision + Memory y emisión de `ADVICE_READY`)

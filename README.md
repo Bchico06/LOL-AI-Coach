@@ -2,7 +2,7 @@
 
 Coach de IA para **League of Legends** diseñado para ejecutarse **100% en local**, con arquitectura modular y desacoplada orientada a baja latencia y calidad de producción.
 
-## Características actuales (Sprints 1–4)
+## Características actuales (Sprints 1–6)
 
 - **Infraestructura desacoplada (`Sprint 1`)**
   - Configuración tipada con YAML + Pydantic (`config/settings.yaml`, `backend/config/`).
@@ -22,6 +22,13 @@ Coach de IA para **League of Legends** diseñado para ejecutarse **100% en local
   - `CaptureService` (`backend/capture/capture_manager.py`) basado en `mss` con captura única atómica a FPS configurable (por defecto `1 FPS`) activa únicamente durante partidas (`IN_GAME`).
   - Cálculo de regiones independientes de la resolución (`FULL`, `MINIMAP`, `HUD`, `SCOREBOARD`, `CUSTOM`) en `backend/capture/regions.py`.
   - Guardado opcional de capturas PNG en `logs/screenshots/`.
+- **Capa de Visión (`Sprint 5`)**
+  - Interfaz desacoplada `VisionProvider` y modelos `VisionAnalysis` / `MinimapObservation` (`backend/vision/vision_provider.py`).
+  - Cliente local `LlamaClient` contra `llama.cpp` server OpenAI-compatible con redimensionado y compresión JPEG (`backend/vision/llama_client.py`).
+  - `VisionPromptBuilder` (`backend/vision/prompts.py`), parser JSON tolerante a ruido `VisionResponseParser` (`backend/vision/parser.py`), `QwenProvider` (`backend/vision/qwen_provider.py`) y `VisionService` (`backend/vision/vision_service.py`) con buffer de último frame sin acumulación de latencia.
+- **Datos de Partida (`Sprint 6`)**
+  - `GameState` y `GameStateBuilder` (`backend/league/game_state.py`) poblando desde `/liveclientdata/allgamedata`: campeón, nivel, oro, CS, CS/min, objetos, hechizos, habilidades/cooldowns, KDA, tiempo, dragones, Barón, heraldos, voidgrubs, torres y timers de objetivos.
+  - `LeagueDataService` (`backend/league/data_service.py`) publicando `GAME_STATE_UPDATED` solo durante partidas activas.
 
 ## Arquitectura
 
@@ -30,11 +37,15 @@ Application
     │
     ├── ApplicationContext (settings, logger, event_bus, state_machine, window_service)
     │
-    ├── LeagueWatcher ──▶ EventBus ──▶ StateMachine
-    │                        │
-    │                 MATCH_STARTED / MATCH_ENDED
-    │                        ▼
-    └── CaptureService ──▶ FRAME_CAPTURED ──▶ [Vision -> Coach -> Voice / Overlay]
+    ├── LeagueWatcher ─────▶ EventBus ──▶ StateMachine
+    │                           │
+    │                    MATCH_STARTED / MATCH_ENDED
+    │                     ┌─────┴────────────┐
+    │                     ▼                  ▼
+    ├── LeagueDataService ──▶ GAME_STATE_UPDATED ──┐
+    ├── CaptureService ────▶ FRAME_CAPTURED ───────┤
+    │                                              ▼
+    └── VisionService ────────────────────▶ VISION_ANALYZED ──▶ [Rules / Coach -> Voice / Overlay]
 ```
 
 ## Requisitos
@@ -72,4 +83,4 @@ Editá [config/settings.yaml](config/settings.yaml) para ajustar:
 
 ## Roadmap
 
-Consultá [ROADMAP.md](ROADMAP.md) y [PROYECT_CONTEXT.md](PROYECT_CONTEXT.md) para el detalle de sprints y decisiones de diseño. Próximo hito: **Sprint 5 - Vision** (`VisionProvider`, `QwenProvider`, cliente `llama.cpp`).
+Consultá [ROADMAP.md](ROADMAP.md) y [PROYECT_CONTEXT.md](PROYECT_CONTEXT.md) para el detalle de sprints y decisiones de diseño. Próximo hito: **Sprint 7 - Decision Engine** (`RuleEngine`) y **Sprint 8 - Coach Engine** (`CoachEngine`).
