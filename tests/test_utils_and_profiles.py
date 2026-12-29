@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import zipfile
 from pathlib import Path
 
 import httpx
@@ -12,6 +13,11 @@ from backend.utils.cache import TTLCache
 from backend.utils.performance import CycleProfiler
 from backend.utils.updater import AutoUpdater, parse_semver
 from scripts.benchmark import run_benchmark
+from scripts.setup_models import (
+    _safe_extract_piper_zip,
+    build_arg_parser,
+    check_environment,
+)
 
 
 class _MutableClock:
@@ -144,3 +150,47 @@ def test_auto_updater_semver_and_github_release_check(tmp_path: Path) -> None:
         http_client=httpx.Client(transport=transport),
     )
     assert updater_missing.check_for_updates() is None
+
+
+def test_setup_models_checks_environment_and_extracts_safely(tmp_path: Path) -> None:
+    """setup_models detects local Piper files and extracts archives safely."""
+    status_empty = check_environment(
+        models_dir=tmp_path,
+        llama_endpoint="http://127.0.0.1:1",
+        ollama_endpoint="http://127.0.0.1:1",
+    )
+    assert status_empty.piper_binary_ready is False
+    assert status_empty.piper_voice_ready is False
+
+    # Create a safe archive and extract it
+    zip_path = tmp_path / "piper.zip"
+    with zipfile.ZipFile(zip_path, "w") as zf:
+        zf.writestr("piper/piper.exe", b"fake-exe")
+        zf.writestr("piper/espeak-ng-data/phontab", b"data")
+
+    piper_dir = tmp_path / "piper"
+    _safe_extract_piper_zip(zip_path, piper_dir)
+    assert (piper_dir / "piper.exe").is_file()
+    assert (piper_dir / "espeak-ng-data" / "phontab").is_file()
+
+    (piper_dir / "es_AR-daniela-high.onnx").write_bytes(b"onnx")
+    (piper_dir / "es_AR-daniela-high.onnx.json").write_text("{}", encoding="utf-8")
+
+    status_ready = check_environment(
+        models_dir=tmp_path,
+        llama_endpoint="http://127.0.0.1:1",
+        ollama_endpoint="http://127.0.0.1:1",
+    )
+    assert status_ready.piper_binary_ready is True
+    assert status_ready.piper_voice_ready is True
+
+    # Reject zip-slip traversal paths
+    bad_zip = tmp_path / "evil.zip"
+    with zipfile.ZipFile(bad_zip, "w") as zf:
+        zf.writestr("../escape.txt", b"bad")
+    with pytest.raises(ValueError):
+        _safe_extract_piper_zip(bad_zip, piper_dir)
+
+    args = build_arg_parser().parse_args(["--check", "--voice", "es_AR-daniela-high"])
+    assert args.check is True
+    assert args.voice == "es_AR-daniela-high"

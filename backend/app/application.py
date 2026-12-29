@@ -69,6 +69,10 @@ class Application:
         self.state_machine = context.state_machine
         self._stop_event = ThreadEvent()
         self._running = False
+        self.event_bus.subscribe(
+            EventType.SHUTDOWN_REQUESTED,
+            self._handle_shutdown_requested,
+        )
 
         self._services: list[BackgroundService] = (
             list(services)
@@ -121,8 +125,17 @@ class Application:
         for service in reversed(self._services):
             service.stop()
 
+        self.event_bus.unsubscribe(
+            EventType.SHUTDOWN_REQUESTED,
+            self._handle_shutdown_requested,
+        )
         self.state_machine.unbind_event_bus()
         self.logger.info("Application closed.")
+
+    def _handle_shutdown_requested(self, _event: object) -> None:
+        """Handle graceful shutdown requests emitted by System Tray or UI."""
+        self.logger.info("Shutdown requested via control event.")
+        self._stop_event.set()
 
     def run(self) -> None:
         """Run the application lifecycle until interrupted or stopped."""

@@ -397,3 +397,27 @@ def test_vision_service_handles_server_error_without_crashing(
     assert len(provider.calls) == 1
     assert analyzed_events == []
     assert service.last_analysis is None
+
+
+def test_llama_client_health_check_supports_ollama_v1_models(
+    test_logger: logging.Logger,
+) -> None:
+    """LlamaClient.health_check() falls back to /v1/models for Ollama servers."""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/health":
+            return httpx.Response(404)
+        if request.url.path == "/v1/models":
+            return httpx.Response(200, json={"data": [{"id": "qwen2.5vl:3b"}]})
+        return httpx.Response(404)
+
+    settings = VisionSettings(endpoint="http://127.0.0.1:11434")
+    client = LlamaClient(
+        settings=settings,
+        logger=test_logger,
+        http_client=httpx.Client(
+            base_url=settings.endpoint,
+            transport=httpx.MockTransport(handler),
+        ),
+    )
+    assert client.health_check() is True

@@ -1,8 +1,9 @@
-"""Standalone PySide6 overlay renderer process fed by stdin JSON snapshots.
+"""Standalone PySide6 overlay and System Tray process fed by stdin JSON snapshots.
 
 Running Qt in a dedicated child process guarantees ``QApplication`` executes
 on the process main thread with zero GIL contention, zero DPI-context
-conflicts with Win32, and instant clean shutdown.
+conflicts with Win32, and instant clean shutdown. System Tray actions emit
+JSON lines back on stdout so the parent process routes them through EventBus.
 """
 
 from __future__ import annotations
@@ -11,6 +12,15 @@ import json
 import sys
 import threading
 from typing import Any
+
+
+def _emit_command(action: str) -> None:
+    """Send a JSON user-control command to the parent process over stdout."""
+    try:
+        sys.stdout.write(json.dumps({"action": action}, separators=(",", ":")) + "\n")
+        sys.stdout.flush()
+    except OSError:
+        pass
 
 
 def _start_stdin_reader(
@@ -39,11 +49,11 @@ def _start_stdin_reader(
 
 
 def main() -> int:
-    """Launch the transparent click-through PySide6 overlay window."""
+    """Launch the transparent click-through PySide6 overlay and System Tray."""
     try:
         from PySide6.QtCore import QRect, Qt, QTimer
-        from PySide6.QtGui import QColor, QFont, QPainter, QPen
-        from PySide6.QtWidgets import QApplication, QWidget
+        from PySide6.QtGui import QAction, QColor, QFont, QIcon, QPainter, QPen, QPixmap
+        from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon, QWidget
     except ImportError:
         return 0
 
@@ -60,6 +70,56 @@ def main() -> int:
     reader_thread.start()
 
     app = QApplication(sys.argv)
+    app.setQuitOnLastWindowClosed(False)
+
+    def _build_tray_icon() -> QIcon:
+        pixmap = QPixmap(64, 64)
+        pixmap.fill(Qt.GlobalColor.transparent)
+        painter = QPainter(pixmap)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        painter.setPen(QPen(QColor("#38bdf8"), 4))
+        painter.setBrush(QColor("#0f172a"))
+        painter.drawEllipse(6, 6, 52, 52)
+        painter.setPen(QColor("#f8fafc"))
+        painter.setFont(QFont("Segoe UI", 24, QFont.Weight.Bold))
+        painter.drawText(QRect(0, 0, 64, 64), Qt.AlignmentFlag.AlignCenter, "L")
+        painter.end()
+        return QIcon(pixmap)
+
+    tray_icon: QSystemTrayIcon | None = None
+    status_action: QAction | None = None
+    overlay_action: QAction | None = None
+    mute_action: QAction | None = None
+
+    if QSystemTrayIcon.isSystemTrayAvailable():
+        tray_icon = QSystemTrayIcon(_build_tray_icon(), app)
+        tray_icon.setToolTip("LOL AI Coach")
+
+        menu = QMenu()
+        status_action = QAction("LOL AI Coach • WAITING_CLIENT", menu)
+        status_action.setEnabled(False)
+        menu.addAction(status_action)
+        menu.addSeparator()
+
+        overlay_action = QAction("Mostrar Overlay", menu)
+        overlay_action.setCheckable(True)
+        overlay_action.setChecked(True)
+        overlay_action.triggered.connect(lambda: _emit_command("toggle_overlay"))
+        menu.addAction(overlay_action)
+
+        mute_action = QAction("Silenciar Voz (TTS)", menu)
+        mute_action.setCheckable(True)
+        mute_action.setChecked(False)
+        mute_action.triggered.connect(lambda: _emit_command("toggle_tts"))
+        menu.addAction(mute_action)
+
+        menu.addSeparator()
+        quit_action = QAction("Salir", menu)
+        quit_action.triggered.connect(lambda: _emit_command("quit"))
+        menu.addAction(quit_action)
+
+        tray_icon.setContextMenu(menu)
+        tray_icon.show()
 
     class _OverlayWindow(QWidget):
         def __init__(self) -> None:
@@ -83,6 +143,8 @@ def main() -> int:
 
         def sync(self) -> None:
             if stop_event.is_set():
+                if tray_icon is not None:
+                    tray_icon.hide()
                 self.close()
                 app.quit()
                 return
@@ -91,6 +153,21 @@ def main() -> int:
                 snap = state_box["snapshot"]
 
             self._snap = snap
+            if isinstance(snap, dict):
+                state_name = str(snap.get("coach_state", "BOOTING"))
+                if status_action is not None:
+                    status_action.setText(f"LOL AI Coach • {state_name}")
+                if tray_icon is not None:
+                    tray_icon.setToolTip(f"LOL AI Coach ({state_name})")
+                if overlay_action is not None:
+                    overlay_action.blockSignals(True)
+                    overlay_action.setChecked(not bool(snap.get("user_hidden", False)))
+                    overlay_action.blockSignals(False)
+                if mute_action is not None:
+                    mute_action.blockSignals(True)
+                    mute_action.setChecked(bool(snap.get("tts_muted", False)))
+                    mute_action.blockSignals(False)
+
             if not isinstance(snap, dict) or not snap.get("visible"):
                 if self.isVisible():
                     self.hide()
@@ -229,6 +306,8 @@ def main() -> int:
         return int(app.exec())
     finally:
         timer.stop()
+        if tray_icon is not None:
+            tray_icon.hide()
         window.close()
 
 
