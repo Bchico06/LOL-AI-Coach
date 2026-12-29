@@ -1,0 +1,69 @@
+app:
+  name: LOL AI Coach
+  version: 1.0.0
+  debug: false
+  language: es
+  profile: balanced
+  check_updates: false
+  github_repo: Bchico06/LOL-AI-Coach
+
+league:
+  poll_interval: 2.0
+  game_data_poll_interval: 1.0
+  request_timeout: 2.0
+  live_client_url: https://127.0.0.1:2999
+  lockfile_paths:
+    - C:\Riot Games\League of Legends\lockfile
+    - D:\Riot Games\League of Legends\lockfile
+
+capture:
+  fps: 1
+  monitor: 1
+  window_title: League of Legends (TM) Client
+  process_name: League of Legends.exe
+  save_screenshots: false
+  screenshots_dir: logs/screenshots
+  capture_only_foreground: true
+  capture_minimap: true
+  capture_hud: true
+  capture_scoreboard: false
+
+vision:
+  enabled: true
+  endpoint: http://127.0.0.1:8080
+  timeout: 30
+  model: qwen2.5-vl
+  max_tokens: 384
+  temperature: 0.1
+  jpeg_quality: 80
+  max_image_width: 768
+  min_analysis_interval: 2.0
+
+tts:
+  enabled: true
+  voice: es_AR-daniela-high
+  piper_path: models/piper/piper.exe
+  model_path: models/piper/es_AR-daniela-high.onnx
+  volume: 0.85
+  cooldown_seconds: 4.0
+  repeat_window_seconds: 25.0
+  max_queue_size: 8
+
+overlay:
+  enabled: true
+  opacity: 0.9
+  alert_duration_seconds: 6.0
+  show_indicators: true
+  show_minimap_alerts: true
+  refresh_hz: 10
+
+coach:
+  repeat_seconds: 20
+  min_advice_interval: 5.0
+  enable_vision_fusion: true
+  persist_history: true
+  database_path: logs/coach_history.db
+
+logging:
+  level: INFO
+  file: logs/app.log

@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Build / Packaging
+build/
+dist/
+
+# Virtual env
+.venv/
+
+# Logs
+logs/*.log
+logs/screenshots/*.png
+
+# Database
+*.db
+
+# IDE
+.vscode/
+.idea/
+
+# Models
+models/

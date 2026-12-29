@@ -1,0 +1,19 @@
+# Low-overhead performance profile for lower-spec PCs.
+capture:
+  fps: 1
+  capture_hud: false
+  capture_scoreboard: false
+
+vision:
+  enabled: true
+  jpeg_quality: 65
+  max_image_width: 512
+  min_analysis_interval: 4.0
+  max_tokens: 256
+
+overlay:
+  refresh_hz: 5
+
+coach:
+  repeat_seconds: 25
+  min_advice_interval: 8.0
