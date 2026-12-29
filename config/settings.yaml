@@ -3,9 +3,25 @@ app:
   version: 0.1.0
   debug: true
 
+league:
+  poll_interval: 2.0
+  request_timeout: 2.0
+  live_client_url: https://127.0.0.1:2999
+  lockfile_paths:
+    - C:\Riot Games\League of Legends\lockfile
+    - D:\Riot Games\League of Legends\lockfile
+
 capture:
   fps: 1
   monitor: 1
+  window_title: League of Legends (TM) Client
+  process_name: League of Legends.exe
+  save_screenshots: false
+  screenshots_dir: logs/screenshots
+  capture_only_foreground: true
+  capture_minimap: true
+  capture_hud: true
+  capture_scoreboard: false
 
 vision:
   endpoint: http://127.0.0.1:8080

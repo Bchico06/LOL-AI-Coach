@@ -434,14 +434,11 @@ No eliminar capas de abstracción.
 
 # Próximo paso
 
-El siguiente archivo a implementar es:
+Los Sprints 1 a 4 (Config, Logger, EventBus, StateMachine, ApplicationContext, BackgroundService, Application, LeagueClientAPI, LeagueWatcher, WindowService y CaptureService) ya están implementados y cubiertos con tests.
 
-backend/app/application_context.py
+El siguiente sprint a implementar es el **Sprint 5 - Vision**:
 
-Luego:
-
-backend/services/event_bus.py
-
-Después:
-
-LeagueWatcher utilizando ApplicationContext.
+- `backend/vision/vision_provider.py` (interfaz `VisionProvider`)
+- `backend/vision/llama_client.py` (cliente HTTP para `llama.cpp`)
+- `backend/vision/prompts.py` y `backend/vision/parser.py` (prompts y parser JSON)
+- `backend/vision/qwen_provider.py` (`QwenProvider` implementando `VisionProvider`)

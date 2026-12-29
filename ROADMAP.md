@@ -18,7 +18,7 @@ No saltar etapas.
 
 # Sprint 1 - Infraestructura
 
-Estado: 🟡 En progreso
+Estado: 🟢 Completado
 
 ## Objetivo
 
@@ -33,10 +33,10 @@ Construir la arquitectura base del proyecto.
 - [x] Logger
 - [x] StateMachine
 - [x] BackgroundService
-- [ ] ApplicationContext
-- [ ] EventBus
-- [ ] Application
-- [ ] Documentación inicial
+- [x] ApplicationContext
+- [x] EventBus
+- [x] Application
+- [x] Documentación inicial
 
 Resultado esperado:
 
@@ -46,7 +46,7 @@ La aplicación inicia correctamente y mantiene sus servicios en segundo plano.
 
 # Sprint 2 - League Detection
 
-Estado: ⬜ Pendiente
+Estado: 🟢 Completado
 
 ## Objetivo
 
@@ -54,14 +54,14 @@ Detectar automáticamente el estado del cliente de League.
 
 ## Tareas
 
-- [ ] League Client API
-- [ ] Detectar cliente abierto
-- [ ] Detectar lobby
-- [ ] Detectar cola
-- [ ] Detectar Champion Select
-- [ ] Detectar Loading Screen
-- [ ] Detectar partida
-- [ ] Detectar fin de partida
+- [x] League Client API
+- [x] Detectar cliente abierto
+- [x] Detectar lobby
+- [x] Detectar cola
+- [x] Detectar Champion Select
+- [x] Detectar Loading Screen
+- [x] Detectar partida
+- [x] Detectar fin de partida
 
 Resultado esperado
 
@@ -71,7 +71,7 @@ La aplicación conoce en todo momento el estado de League.
 
 # Sprint 3 - Window Service
 
-Estado: ⬜ Pendiente
+Estado: 🟢 Completado
 
 ## Objetivo
 
@@ -79,14 +79,14 @@ Administrar la ventana del juego.
 
 ## Tareas
 
-- [ ] Obtener HWND
-- [ ] Resolución
-- [ ] Posición
-- [ ] Monitor
-- [ ] Fullscreen
-- [ ] Borderless
-- [ ] Minimized
-- [ ] Foreground
+- [x] Obtener HWND
+- [x] Resolución
+- [x] Posición
+- [x] Monitor
+- [x] Fullscreen
+- [x] Borderless
+- [x] Minimized
+- [x] Foreground
 
 Resultado esperado
 
@@ -96,7 +96,7 @@ Obtener toda la información de la ventana sin capturar imágenes.
 
 # Sprint 4 - Capture Service
 
-Estado: ⬜ Pendiente
+Estado: 🟢 Completado
 
 ## Objetivo
 
@@ -104,13 +104,13 @@ Capturar imágenes.
 
 ## Tareas
 
-- [ ] MSS
-- [ ] Captura completa
-- [ ] Captura parcial
-- [ ] Captura del minimapa
-- [ ] HUD
-- [ ] Scoreboard
-- [ ] Guardado opcional
+- [x] MSS
+- [x] Captura completa
+- [x] Captura parcial
+- [x] Captura del minimapa
+- [x] HUD
+- [x] Scoreboard
+- [x] Guardado opcional
 
 Resultado esperado
 

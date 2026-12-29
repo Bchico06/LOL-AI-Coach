@@ -1,41 +1,84 @@
+"""Pydantic configuration models for LOL AI Coach."""
+
+from __future__ import annotations
+
 from pydantic import BaseModel, Field
 
 
 class AppSettings(BaseModel):
+    """General application metadata and runtime flags."""
+
     name: str
     version: str
     debug: bool = False
 
 
+class LeagueSettings(BaseModel):
+    """Configuration for League of Legends client and live game detection."""
+
+    poll_interval: float = Field(default=2.0, gt=0)
+    request_timeout: float = Field(default=2.0, gt=0)
+    live_client_url: str = "https://127.0.0.1:2999"
+    lockfile_paths: list[str] = Field(
+        default_factory=lambda: [
+            r"C:\Riot Games\League of Legends\lockfile",
+            r"D:\Riot Games\League of Legends\lockfile",
+        ]
+    )
+
+
 class CaptureSettings(BaseModel):
-    fps: int = Field(default=1, ge=1)
-    monitor: int = 1
+    """Configuration for window detection and screen capture."""
+
+    fps: float = Field(default=1.0, gt=0)
+    monitor: int = Field(default=1, ge=1)
+    window_title: str = "League of Legends (TM) Client"
+    process_name: str = "League of Legends.exe"
+    save_screenshots: bool = False
+    screenshots_dir: str = "logs/screenshots"
+    capture_only_foreground: bool = True
+    capture_minimap: bool = True
+    capture_hud: bool = True
+    capture_scoreboard: bool = False
 
 
 class VisionSettings(BaseModel):
+    """Configuration for the local vision LLM server."""
+
     endpoint: str
-    timeout: int = 30
+    timeout: int = Field(default=30, gt=0)
 
 
 class TTSSettings(BaseModel):
+    """Configuration for local text-to-speech output."""
+
     enabled: bool = True
 
 
 class OverlaySettings(BaseModel):
+    """Configuration for the on-screen overlay."""
+
     enabled: bool = True
 
 
 class CoachSettings(BaseModel):
-    repeat_seconds: int = 20
+    """Configuration for the coaching decision layer."""
+
+    repeat_seconds: int = Field(default=20, ge=0)
 
 
 class LoggingSettings(BaseModel):
+    """Configuration for application logging."""
+
     level: str = "INFO"
     file: str = "logs/app.log"
 
 
 class Settings(BaseModel):
+    """Root application configuration loaded from YAML."""
+
     app: AppSettings
+    league: LeagueSettings = Field(default_factory=LeagueSettings)
     capture: CaptureSettings
     vision: VisionSettings
     tts: TTSSettings
