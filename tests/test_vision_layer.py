@@ -421,3 +421,58 @@ def test_llama_client_health_check_supports_ollama_v1_models(
         ),
     )
     assert client.health_check() is True
+
+
+def test_llama_client_uses_native_ollama_api_with_think_false(
+    test_logger: logging.Logger,
+) -> None:
+    """LlamaClient uses /api/chat with think=False when targeting Ollama (:11434)."""
+    captured_requests: list[tuple[str, dict[str, Any]]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content.decode("utf-8"))
+        captured_requests.append((request.url.path, body))
+        return httpx.Response(
+            200,
+            json={
+                "message": {
+                    "content": json.dumps(
+                        {
+                            "summary": "Top enemigo adelantado",
+                            "gank_opportunity": "top",
+                            "recommended_action": "Gankeá top ahora.",
+                            "threat_level": "medium",
+                            "confidence": 0.85,
+                        }
+                    )
+                }
+            },
+        )
+
+    settings = VisionSettings(
+        endpoint="http://127.0.0.1:11434",
+        model="qwen3.5:2b",
+        api_style="auto",
+        disable_thinking=True,
+    )
+    client = LlamaClient(
+        settings=settings,
+        logger=test_logger,
+        http_client=httpx.Client(
+            base_url=settings.endpoint,
+            transport=httpx.MockTransport(handler),
+        ),
+    )
+    img = np.zeros((64, 64, 3), dtype=np.uint8)
+    raw = client.chat_with_images("sys", "usr", [img])
+
+    assert len(captured_requests) == 1
+    path, body = captured_requests[0]
+    assert path == "/api/chat"
+    assert body["think"] is False
+    assert body["format"] == "json"
+    assert len(body["messages"][1]["images"]) == 1
+
+    parsed = VisionResponseParser().parse(raw, provider="qwen", model="qwen3.5:2b")
+    assert parsed.gank_opportunity == "top"
+    assert parsed.recommended_action == "Gankeá top ahora."

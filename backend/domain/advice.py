@@ -23,6 +23,8 @@ class AdviceCategory(StrEnum):
 
     OBJECTIVE = "objective"
     RECALL = "recall"
+    ITEMS = "items"
+    GANK = "gank"
     ROTATION = "rotation"
     TEAMFIGHT = "teamfight"
     COOLDOWN = "cooldown"

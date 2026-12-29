@@ -31,10 +31,12 @@ class QwenProvider(VisionProvider):
         client: LlamaClient | None = None,
         prompt_builder: VisionPromptBuilder | None = None,
         parser: VisionResponseParser | None = None,
+        language: str = "es",
         logger: logging.Logger | None = None,
     ) -> None:
         """Initialize the Qwen provider with its collaborating components."""
         self._settings = settings
+        self._language = language
         self._logger = logger or logging.getLogger(__name__)
         self._client = client or LlamaClient(
             settings=settings,
@@ -69,6 +71,7 @@ class QwenProvider(VisionProvider):
         prompt = self._prompt_builder.build(
             regions=regions,
             game_context=game_context,
+            language=self._language,
         )
 
         started = time.perf_counter()

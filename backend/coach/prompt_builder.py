@@ -29,39 +29,50 @@ class CoachPromptBuilder:
         language: str = "es",
     ) -> CoachingAdvice | None:
         """Build a coaching recommendation directly from a strong visual cue."""
-        if vision.confidence < 0.65:
+        if vision.confidence < 0.6:
             return None
 
+        action = vision.recommended_action.strip()
         focus = vision.recommended_focus.strip()
         summary = vision.summary.strip()
-        if not focus and not summary:
+        if not action and not focus and not summary:
             return None
 
         priority = self._THREAT_TO_PRIORITY.get(
             vision.threat_level,
             AdvicePriority.LOW,
         )
+        if action and priority < AdvicePriority.MEDIUM:
+            priority = AdvicePriority.MEDIUM
         if priority < AdvicePriority.MEDIUM and not focus:
             return None
 
-        if focus and summary and focus.lower() not in summary.lower():
+        if action:
+            message = action
+            short_text = action[:64]
+        elif focus and summary and focus.lower() not in summary.lower():
             message = f"{summary} {focus}"
+            short_text = focus[:64]
         else:
             message = focus or summary
+            short_text = message[:64]
 
-        short_text = (focus or summary)[:64]
         minimap_alert = (
             MinimapAlert(label="ALERT", color="#f59e0b")
             if priority >= AdvicePriority.HIGH
             else None
         )
         category = (
-            AdviceCategory.TEAMFIGHT
-            if vision.in_teamfight
+            AdviceCategory.GANK
+            if vision.gank_opportunity in ("top", "mid", "bot")
             else (
-                AdviceCategory.ROTATION
-                if vision.minimap.missing_enemies >= 2
-                else AdviceCategory.GENERAL
+                AdviceCategory.TEAMFIGHT
+                if vision.in_teamfight
+                else (
+                    AdviceCategory.ROTATION
+                    if vision.minimap.missing_enemies >= 2
+                    else AdviceCategory.GENERAL
+                )
             )
         )
 
@@ -72,7 +83,7 @@ class CoachPromptBuilder:
             message=message,
             short_text=short_text,
             source="vision",
-            cooldown_seconds=30.0,
+            cooldown_seconds=25.0,
             minimap_alert=minimap_alert,
             game_time=game_state.game_time if game_state is not None else 0.0,
         )

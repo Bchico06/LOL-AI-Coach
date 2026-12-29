@@ -38,6 +38,7 @@ class VisionService(BackgroundService):
         self._context = context
         self._provider: VisionProvider = provider or QwenProvider(
             settings=context.settings.vision,
+            language=context.settings.app.language,
             logger=context.get_logger("QwenProvider"),
         )
         self._lock = threading.Lock()

@@ -50,12 +50,14 @@ class CaptureSettings(BaseModel):
 
 
 class VisionSettings(BaseModel):
-    """Configuration for the local vision LLM server."""
+    """Configuration for the local vision LLM server (llama.cpp or Ollama)."""
 
     enabled: bool = True
     endpoint: str
     timeout: int = Field(default=30, gt=0)
     model: str = "qwen2.5-vl"
+    api_style: Literal["auto", "openai", "ollama"] = "auto"
+    disable_thinking: bool = True
     max_tokens: int = Field(default=384, ge=32)
     temperature: float = Field(default=0.1, ge=0.0, le=2.0)
     jpeg_quality: int = Field(default=80, ge=10, le=100)

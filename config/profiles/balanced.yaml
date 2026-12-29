@@ -5,9 +5,9 @@ capture:
 
 vision:
   enabled: true
-  jpeg_quality: 80
-  max_image_width: 768
-  min_analysis_interval: 2.0
+  jpeg_quality: 75
+  max_image_width: 512
+  min_analysis_interval: 5.0
 
 coach:
   repeat_seconds: 20

@@ -13,6 +13,7 @@ from backend.domain.advice import (
 from backend.league.game_state import GameState
 from backend.memory.game_memory import GameMemory
 from backend.rules.base_rule import BaseRule, RuleContext
+from backend.rules.item_advisor import ItemAdvisor
 from backend.vision.vision_provider import VisionAnalysis, VisionThreatLevel
 
 
@@ -458,6 +459,123 @@ class VisionControlRule(BaseRule):
         return None
 
 
+class GankOpportunityRule(BaseRule):
+    """Highlights gankable lanes detected by local Vision on the minimap."""
+
+    rule_id = "gank_opportunity"
+    category = AdviceCategory.GANK
+    priority = AdvicePriority.HIGH
+    cooldown_seconds = 35.0
+
+    _LANE_NAMES_ES: dict[str, str] = {
+        "top": "top",
+        "mid": "mid",
+        "bot": "bot",
+    }
+
+    def evaluate(self, ctx: RuleContext) -> CoachingAdvice | None:
+        if ctx.vision is None or ctx.game_state.active_player.is_dead:
+            return None
+
+        lane = ctx.vision.gank_opportunity.strip().lower()
+        if lane not in ("top", "mid", "bot") or ctx.vision.confidence < 0.6:
+            return None
+
+        role = ctx.game_state.active_player.position.upper()
+        if role not in ("JUNGLE", "MIDDLE", "UTILITY", ""):
+            return None
+
+        action = ctx.vision.recommended_action.strip()
+        if action:
+            msg = action
+        else:
+            msg = self.localize(
+                ctx.language,
+                f"Oportunidad de gank en {self._LANE_NAMES_ES[lane]}: el rival "
+                "está adelantado. Buscá el ángulo ahora.",
+                f"Gank window open in {lane}: enemy is overextended. "
+                "Look for an angle now.",
+            )
+
+        short = self.localize(
+            ctx.language,
+            f"Gank disponible en {lane.upper()}",
+            f"Gank window: {lane.upper()}",
+        )
+        return CoachingAdvice(
+            rule_id=self.rule_id,
+            category=self.category,
+            priority=AdvicePriority.HIGH,
+            message=msg,
+            short_text=short,
+            source="hybrid",
+            cooldown_seconds=self.cooldown_seconds,
+            minimap_alert=MinimapAlert(label=f"GANK {lane.upper()}", color="#22c55e"),
+            game_time=ctx.game_state.game_time,
+        )
+
+
+class ItemBuildRule(BaseRule):
+    """Recommends concrete items to buy based on champion, gold, and enemy comp."""
+
+    rule_id = "item_build_recommendation"
+    category = AdviceCategory.ITEMS
+    priority = AdvicePriority.MEDIUM
+    cooldown_seconds = 75.0
+
+    def __init__(self, advisor: ItemAdvisor | None = None) -> None:
+        """Initialize with an :class:`ItemAdvisor` instance."""
+        self._advisor = advisor or ItemAdvisor()
+
+    def evaluate(self, ctx: RuleContext) -> CoachingAdvice | None:
+        player = ctx.game_state.active_player
+        gold = player.current_gold
+        hp_pct = player.stats.health_percent
+
+        # Trigger while dead (ideal shop planning moment) or holding real buy gold
+        should_suggest = (
+            (player.is_dead and gold >= 700.0)
+            or (gold >= 1100.0)
+            or (0 < hp_pct <= 40.0 and gold >= 800.0)
+        )
+        if not should_suggest:
+            return None
+
+        rec = self._advisor.recommend(ctx.game_state, language=ctx.language)
+        if rec is None:
+            return None
+
+        ward_hint = (
+            self.localize(
+                ctx.language,
+                " Sumá un Centinela de Control si tenés espacio.",
+                " Grab a Control Ward if you have a slot.",
+            )
+            if rec.suggest_control_ward
+            else ""
+        )
+        msg = self.localize(
+            ctx.language,
+            f"En base comprá {rec.item_name} ({rec.price}g). {rec.reason}{ward_hint}",
+            f"Buy {rec.item_name} ({rec.price}g). {rec.reason}{ward_hint}",
+        )
+        short = self.localize(
+            ctx.language,
+            f"Comprar: {rec.item_name} ({rec.price}g)",
+            f"Buy: {rec.item_name} ({rec.price}g)",
+        )
+        return CoachingAdvice(
+            rule_id=self.rule_id,
+            category=self.category,
+            priority=AdvicePriority.MEDIUM,
+            message=msg,
+            short_text=short,
+            source="rules",
+            cooldown_seconds=self.cooldown_seconds,
+            game_time=ctx.game_state.game_time,
+        )
+
+
 class RuleEngine:
     """Evaluates registered tactical rules and ranks triggered advices."""
 
@@ -480,7 +598,9 @@ class RuleEngine:
             BaronObjectiveRule(),
             DragonObjectiveRule(),
             TeamfightRule(),
+            GankOpportunityRule(),
             RotationOpportunityRule(),
+            ItemBuildRule(),
             RecallTimingRule(),
             UltimatePowerSpikeRule(),
             VisionControlRule(),

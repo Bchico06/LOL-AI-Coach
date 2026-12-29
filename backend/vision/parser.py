@@ -130,6 +130,12 @@ class VisionResponseParser:
             raw_threat if raw_threat in valid_threats else VisionThreatLevel.LOW.value
         )
 
+        raw_gank = str(data.get("gank_opportunity", "none")).strip().lower()
+        data["gank_opportunity"] = (
+            raw_gank if raw_gank in ("top", "mid", "bot", "none") else "none"
+        )
+        data["recommended_action"] = str(data.get("recommended_action", "")).strip()
+
         raw_confidence = data.get("confidence", 0.5)
         try:
             confidence = float(raw_confidence)
