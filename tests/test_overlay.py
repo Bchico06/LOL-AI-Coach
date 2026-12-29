@@ -123,6 +123,9 @@ def test_overlay_service_tracks_state_indicators_alerts_and_expiry(
                     label="DRAGON",
                     color="#f59e0b",
                     duration_seconds=3.0,
+                    x_ratio=0.66,
+                    y_ratio=0.72,
+                    marker_style="ward_spot",
                 ),
             )
         },
@@ -146,6 +149,9 @@ def test_overlay_service_tracks_state_indicators_alerts_and_expiry(
     assert serialized["indicators"]["champion"] == "Viego"
     assert serialized["alerts"][0]["text"] == "Dragon in 45s"
     assert serialized["minimap_marker"]["label"] == "DRAGON"
+    assert serialized["minimap_marker"]["marker_style"] == "ward_spot"
+    assert serialized["minimap_marker"]["x_ratio"] == 0.66
+    assert serialized["minimap_marker"]["y_ratio"] == 0.72
 
     # Minimap marker expires at +3s, alert expires at +5s
     clock.advance(3.5)

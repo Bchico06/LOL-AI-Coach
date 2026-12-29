@@ -274,3 +274,66 @@ def test_gank_opportunity_rule_fires_for_jungler_from_vision() -> None:
     assert ganks[0].minimap_alert is not None
     assert ganks[0].minimap_alert.label == "GANK TOP"
     assert "Gankeá top" in ganks[0].message
+
+
+def test_gank_ping_evaluation_rule_decides_gank_vs_farm() -> None:
+    """GankPingEvaluationRule decides gank vs farm from HP, gold, and target."""
+    engine = RuleEngine()
+    memory = GameMemory()
+
+    # Healthy jungler pinging top -> worth ganking
+    healthy_state = _make_state(
+        hp=900.0, max_hp=1000.0, gold=500.0, next_dragon_s=200.0
+    )
+    ping_vision = VisionAnalysis(
+        gank_ping_detected=True,
+        pinged_lane="top",
+        gank_verdict="gank",
+        confidence=0.85,
+    )
+    advices = engine.evaluate(healthy_state, vision=ping_vision, memory=memory)
+    evals = [a for a in advices if a.rule_id == "gank_ping_evaluation"]
+    assert len(evals) == 1
+    assert "vale la pena gankear top" in evals[0].message.lower()
+    assert evals[0].minimap_alert is not None
+    assert evals[0].minimap_alert.x_ratio is not None
+
+    # Low HP jungler pinging top -> advise farming/recalling instead
+    low_hp_state = _make_state(hp=300.0, max_hp=1000.0, gold=500.0, next_dragon_s=200.0)
+    advices_low = engine.evaluate(low_hp_state, vision=ping_vision, memory=memory)
+    evals_low = [a for a in advices_low if a.rule_id == "gank_ping_evaluation"]
+    assert len(evals_low) == 1
+    assert "farmear" in evals_low[0].message.lower()
+    assert evals_low[0].minimap_alert is not None
+    assert evals_low[0].minimap_alert.label == "FARM"
+
+    # Vision says farm -> advise farming camps
+    farm_vision = VisionAnalysis(
+        gank_ping_detected=True,
+        pinged_lane="mid",
+        gank_verdict="farm",
+        confidence=0.85,
+    )
+    advices_farm = engine.evaluate(healthy_state, vision=farm_vision, memory=memory)
+    evals_farm = [a for a in advices_farm if a.rule_id == "gank_ping_evaluation"]
+    assert len(evals_farm) == 1
+    assert "farmeando" in evals_farm[0].message.lower()
+
+
+def test_vision_control_rule_emits_exact_minimap_ward_spot_coordinates() -> None:
+    """VisionControlRule sets normalized x_ratio/y_ratio and ward_spot style."""
+    engine = RuleEngine()
+    memory = GameMemory()
+    state = _make_state(
+        game_time=300.0,
+        next_dragon_s=45.0,
+        has_control_ward=True,
+        ward_score=0.0,
+    )
+    advices = engine.evaluate(state, vision=None, memory=memory, language="es")
+    ward_advices = [a for a in advices if a.rule_id == "vision_control"]
+    assert len(ward_advices) == 1
+    alert = ward_advices[0].minimap_alert
+    assert alert is not None
+    assert alert.marker_style == "ward_spot"
+    assert alert.x_ratio is not None and alert.y_ratio is not None

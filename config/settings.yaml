@@ -10,6 +10,8 @@ app:
 league:
   poll_interval: 2.0
   game_data_poll_interval: 1.0
+  champ_select_poll_interval: 1.5
+  auto_runes: true
   request_timeout: 2.0
   live_client_url: https://127.0.0.1:2999
   lockfile_paths:
@@ -39,7 +41,7 @@ vision:
   temperature: 0.1
   jpeg_quality: 75
   max_image_width: 512
-  min_analysis_interval: 5.0
+  min_analysis_interval: 6.0
 
 tts:
   enabled: true
@@ -47,8 +49,8 @@ tts:
   piper_path: models/piper/piper.exe
   model_path: models/piper/es_AR-daniela-high.onnx
   volume: 0.85
-  cooldown_seconds: 4.0
-  repeat_window_seconds: 25.0
+  cooldown_seconds: 12.0
+  repeat_window_seconds: 35.0
   max_queue_size: 8
 
 overlay:
@@ -60,8 +62,8 @@ overlay:
   refresh_hz: 10
 
 coach:
-  repeat_seconds: 20
-  min_advice_interval: 5.0
+  repeat_seconds: 35
+  min_advice_interval: 14.0
   enable_vision_fusion: true
   persist_history: true
   database_path: logs/coach_history.db

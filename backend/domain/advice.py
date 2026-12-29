@@ -35,12 +35,15 @@ class AdviceCategory(StrEnum):
 
 
 class MinimapAlert(BaseModel):
-    """Optional visual highlight rendered on top of the game minimap."""
+    """Optional visual highlight or pin rendered on top of the game minimap."""
 
     label: str
     zone: str = "minimap"
     color: str = "#ff4d4f"
-    duration_seconds: float = Field(default=4.0, gt=0)
+    duration_seconds: float = Field(default=5.0, gt=0)
+    x_ratio: float | None = Field(default=None, ge=0.0, le=1.0)
+    y_ratio: float | None = Field(default=None, ge=0.0, le=1.0)
+    marker_style: str = "border"
 
 
 class CoachingAdvice(BaseModel):

@@ -134,6 +134,15 @@ class VisionResponseParser:
         data["gank_opportunity"] = (
             raw_gank if raw_gank in ("top", "mid", "bot", "none") else "none"
         )
+        data["gank_ping_detected"] = bool(data.get("gank_ping_detected", False))
+        raw_pinged = str(data.get("pinged_lane", "none")).strip().lower()
+        data["pinged_lane"] = (
+            raw_pinged if raw_pinged in ("top", "mid", "bot", "none") else "none"
+        )
+        raw_verdict = str(data.get("gank_verdict", "unknown")).strip().lower()
+        data["gank_verdict"] = (
+            raw_verdict if raw_verdict in ("gank", "farm", "unknown") else "unknown"
+        )
         data["recommended_action"] = str(data.get("recommended_action", "")).strip()
 
         raw_confidence = data.get("confidence", 0.5)

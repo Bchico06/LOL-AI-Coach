@@ -24,6 +24,8 @@ class LeagueSettings(BaseModel):
 
     poll_interval: float = Field(default=2.0, gt=0)
     game_data_poll_interval: float = Field(default=1.0, gt=0)
+    champ_select_poll_interval: float = Field(default=1.5, gt=0)
+    auto_runes: bool = True
     request_timeout: float = Field(default=2.0, gt=0)
     live_client_url: str = "https://127.0.0.1:2999"
     lockfile_paths: list[str] = Field(

@@ -266,7 +266,7 @@ def main() -> int:
                 )
                 card_y += card_h + 10
 
-            # 4. Minimap highlight ring
+            # 4. Minimap highlight ring & exact ward/ping target pin
             marker = snap.get("minimap_marker")
             target = snap.get("target_rect")
             if (
@@ -280,19 +280,74 @@ def main() -> int:
                 w = max(10, int(region.get("width", 10)) - 4)
                 h = max(10, int(region.get("height", 10)) - 4)
                 color = QColor(str(marker.get("color", "#ef4444")))
-                painter.setPen(QPen(color, 3))
+                x_ratio = marker.get("x_ratio")
+                y_ratio = marker.get("y_ratio")
+                style = str(marker.get("marker_style", "border"))
+                label = str(marker.get("label", "ALERT"))
+
+                # Outer subtle minimap border
+                painter.setPen(QPen(color, 2))
                 painter.setBrush(Qt.BrushStyle.NoBrush)
                 painter.drawRoundedRect(rel_x + 2, rel_y + 2, w, h, 8, 8)
-                painter.setPen(Qt.PenStyle.NoPen)
-                painter.setBrush(color)
-                painter.drawRoundedRect(rel_x + 8, max(2, rel_y - 22), 86, 20, 6, 6)
-                painter.setPen(QColor(255, 255, 255))
-                painter.setFont(QFont("Segoe UI", 8, QFont.Weight.Bold))
-                painter.drawText(
-                    QRect(rel_x + 8, max(2, rel_y - 22), 86, 20),
-                    Qt.AlignmentFlag.AlignCenter,
-                    str(marker.get("label", "ALERT")),
-                )
+
+                if x_ratio is not None and y_ratio is not None:
+                    px = rel_x + int(round(w * float(x_ratio)))
+                    py = rel_y + int(round(h * float(y_ratio)))
+                    radius = 18 if style == "ward_spot" else 20
+
+                    glow = QColor(color)
+                    glow.setAlpha(65)
+                    painter.setPen(Qt.PenStyle.NoPen)
+                    painter.setBrush(glow)
+                    painter.drawEllipse(
+                        px - radius - 4,
+                        py - radius - 4,
+                        (radius + 4) * 2,
+                        (radius + 4) * 2,
+                    )
+
+                    painter.setPen(QPen(color, 3))
+                    painter.setBrush(Qt.BrushStyle.NoBrush)
+                    painter.drawEllipse(
+                        px - radius,
+                        py - radius,
+                        radius * 2,
+                        radius * 2,
+                    )
+
+                    if style == "ward_spot":
+                        painter.setPen(QPen(QColor(255, 255, 255), 2))
+                        painter.drawLine(px - 8, py, px + 8, py)
+                        painter.drawLine(px, py - 8, px, py + 8)
+
+                    painter.setPen(Qt.PenStyle.NoPen)
+                    painter.setBrush(color)
+                    painter.drawEllipse(px - 4, py - 4, 8, 8)
+
+                    badge_w = max(64, len(label) * 8 + 16)
+                    badge_x = max(
+                        rel_x + 4, min(rel_x + w - badge_w, px - badge_w // 2)
+                    )
+                    badge_y = max(4, py - radius - 24)
+                    painter.drawRoundedRect(badge_x, badge_y, badge_w, 20, 6, 6)
+                    painter.setPen(QColor(255, 255, 255))
+                    painter.setFont(QFont("Segoe UI", 8, QFont.Weight.Bold))
+                    painter.drawText(
+                        QRect(badge_x, badge_y, badge_w, 20),
+                        Qt.AlignmentFlag.AlignCenter,
+                        label,
+                    )
+                else:
+                    painter.setPen(Qt.PenStyle.NoPen)
+                    painter.setBrush(color)
+                    painter.drawRoundedRect(rel_x + 8, max(2, rel_y - 22), 96, 20, 6, 6)
+                    painter.setPen(QColor(255, 255, 255))
+                    painter.setFont(QFont("Segoe UI", 8, QFont.Weight.Bold))
+                    painter.drawText(
+                        QRect(rel_x + 8, max(2, rel_y - 22), 96, 20),
+                        Qt.AlignmentFlag.AlignCenter,
+                        label,
+                    )
 
             painter.end()
 
